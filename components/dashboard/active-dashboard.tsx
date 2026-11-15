@@ -1,11 +1,11 @@
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
-import { KsrtcSearchBar } from "@/components/dashboard/ksrtc-search-bar";
 import { ServiceCollection } from "@/components/dashboard/service-collection";
 import { PilgrimageBanner } from "@/components/dashboard/pilgrimage-banner";
 import { YourTrips } from "@/components/dashboard/your-trips";
 import { RecommendationRail } from "@/components/dashboard/recommendation-rail";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
-import { Trip, getTripCounts } from "@/lib/mock-trips";
+import { Trip } from "@/lib/mock-trips";
+import { getMostRecentDraft } from "@/lib/user-trips";
 import { Template, getTemplateById } from "@/lib/mock-templates";
 
 const RECOMMENDED_IDS = [
@@ -17,13 +17,14 @@ const RECOMMENDED_IDS = [
 
 export function ActiveDashboard({
   name,
+  avatarInitials,
   trips,
 }: {
   name: string;
+  avatarInitials: string;
   trips: Trip[];
 }) {
-  const counts = getTripCounts(trips);
-  const draftTrip = trips.find((trip) => trip.status === "draft") ?? null;
+  const draftTrip = getMostRecentDraft(trips);
 
   // No draft → surface the next confirmed trip in the hero instead of a
   // generic greeting: the nearest trip that hasn't started yet, or (this
@@ -44,33 +45,28 @@ export function ActiveDashboard({
 
   return (
     <div className="flex flex-col gap-16 md:gap-20">
-      {/* 1. Hero, 2. KSRTC search bar (overlapping, ~40px, margins match
-         the hero's own p-5/sm:p-8 inner padding so the edges line up) */}
-      <div className="relative">
-        <DashboardHero name={name} roleLabel="Organizer" draftTrip={draftTrip} nextTrip={nextTrip} counts={counts} />
-        <div className="relative z-10 mx-5 -mt-10 sm:mx-8">
-          <KsrtcSearchBar />
-        </div>
-      </div>
+      {/* 1. Hero — a normal block now, no overlapping ticket bar (that
+         search panel moved into the Bus ticket card below). */}
+      <DashboardHero name={name} avatarInitials={avatarInitials} roleLabel="Organizer" draftTrip={draftTrip} nextTrip={nextTrip} />
 
-      {/* 3. Book a single service */}
+      {/* 2. Book a single service (now includes Bus ticket) */}
       <ScrollReveal>
         <ServiceCollection />
       </ScrollReveal>
 
-      {/* 4. Pilgrimage program */}
+      {/* 3. Pilgrimage program */}
       <ScrollReveal delay={0.05}>
         <PilgrimageBanner />
       </ScrollReveal>
 
-      {/* 5. Your Trips — directly below Pilgrimage program */}
+      {/* 4. Recommended for You */}
       <ScrollReveal delay={0.1}>
-        <YourTrips trips={trips} />
+        <RecommendationRail templates={recommended} />
       </ScrollReveal>
 
-      {/* 6. Recommended for You */}
+      {/* 5. Your Trips */}
       <ScrollReveal delay={0.15}>
-        <RecommendationRail templates={recommended} />
+        <YourTrips trips={trips} />
       </ScrollReveal>
     </div>
   );

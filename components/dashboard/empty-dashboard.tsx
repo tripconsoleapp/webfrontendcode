@@ -1,5 +1,4 @@
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
-import { KsrtcSearchBar } from "@/components/dashboard/ksrtc-search-bar";
 import { ServiceCollection } from "@/components/dashboard/service-collection";
 import { PilgrimageBanner } from "@/components/dashboard/pilgrimage-banner";
 import { YourTrips } from "@/components/dashboard/your-trips";
@@ -14,42 +13,37 @@ const RECOMMENDED_IDS = [
   "coorg-adventure",
 ];
 
-export function EmptyDashboard({ name }: { name: string }) {
+export function EmptyDashboard({ name, avatarInitials }: { name: string; avatarInitials: string }) {
   const recommended = RECOMMENDED_IDS.map(getTemplateById).filter(
     (template): template is Template => Boolean(template)
   );
 
   return (
     <div className="flex flex-col gap-14 md:gap-16">
-      {/* 1. Hero, 2. KSRTC search bar (overlapping) — visible in the
-         empty state too */}
-      <div className="relative">
-        <DashboardHero name={name} roleLabel="Organizer" draftTrip={null} counts={{ active: 0, completed: 0, draft: 0 }} />
-        <div className="relative z-10 mx-5 -mt-10 sm:mx-8">
-          <KsrtcSearchBar />
-        </div>
-      </div>
+      {/* 1. Hero — visible in the empty state too, first-time greeting */}
+      <DashboardHero name={name} avatarInitials={avatarInitials} roleLabel="Organizer" draftTrip={null} />
 
-      {/* 3. Book a single service */}
+      {/* 2. Book a single service (now includes Bus ticket) */}
       <ScrollReveal>
         <ServiceCollection />
       </ScrollReveal>
 
-      {/* 4. Pilgrimage program */}
+      {/* 3. Pilgrimage program */}
       <ScrollReveal>
         <PilgrimageBanner />
       </ScrollReveal>
 
-      {/* 5. Your Trips — directly below Pilgrimage program; renders its
-         own "Your trips will appear here" placeholder since there are no
-         trips yet (it still shows real rows if upcoming tickets exist). */}
-      <ScrollReveal>
-        <YourTrips trips={[]} />
-      </ScrollReveal>
-
-      {/* 6. Recommended for You */}
+      {/* 4. Recommended for You */}
       <ScrollReveal>
         <RecommendationRail templates={recommended} />
+      </ScrollReveal>
+
+      {/* 5. Your Trips — renders its own "Your trips will appear here"
+         placeholder since there are no trips yet (it still shows real
+         rows if upcoming tickets exist). No filter tabs for a user with
+         no trips. */}
+      <ScrollReveal>
+        <YourTrips trips={[]} />
       </ScrollReveal>
     </div>
   );

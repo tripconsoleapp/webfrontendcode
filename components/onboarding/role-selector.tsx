@@ -51,6 +51,23 @@ export function RoleSelector({ email }: { email: string }) {
       setError("Your signup details expired. Please start again.");
       return;
     }
+
+    // Operator and Field Coordinator each have their own onboarding (demo
+    // phone verification, no email/password account creation) before any
+    // account is created — see lib/operator-onboarding.ts's and
+    // lib/coordinator-onboarding.ts's header comments for why these branch
+    // here instead of calling the shared register() flow below. Organizer
+    // is completely untouched: same register() call, same /verify-email
+    // destination, as before either branch existed.
+    if (selected === "operator") {
+      router.push("/operator/onboarding");
+      return;
+    }
+    if (selected === "field-coordinator") {
+      router.push("/coordinator/onboarding");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await register({

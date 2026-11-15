@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Bus, Calendar, Users } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Trip,
@@ -13,9 +14,50 @@ import {
   getStatusAction,
   getStatusLabel,
   getTripActionHref,
+  getTripCounts,
 } from "@/lib/mock-trips";
 import { getUpcomingMockTickets } from "@/lib/ksrtc-ticket-state";
 import type { MockKsrtcTicket } from "@/lib/ksrtc-ticket-api";
+
+type FilterKey = "all" | "active" | "completed" | "draft";
+
+function matchesFilter(trip: Trip, filter: FilterKey) {
+  if (filter === "all") return true;
+  if (filter === "active") return trip.status === "submitted" || trip.status === "verified";
+  if (filter === "completed") return trip.status === "paid" || trip.status === "complete";
+  return trip.status === "draft";
+}
+
+/** Filter tabs — the Active/Completed/Drafts counts that used to live in
+ *  the hero, now driving a real filter over this list. Hidden entirely
+ *  for a user with no trips. */
+function FilterTabs({ active, counts, onChange }: { active: FilterKey; counts: ReturnType<typeof getTripCounts>; onChange: (key: FilterKey) => void }) {
+  const tabs: { key: FilterKey; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "active", label: `Active (${counts.active})` },
+    { key: "completed", label: `Completed (${counts.completed})` },
+    { key: "draft", label: `Drafts (${counts.draft})` },
+  ];
+
+  return (
+    <div className="flex items-center gap-5 border-b border-navy/10">
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          onClick={() => onChange(tab.key)}
+          className={cn(
+            "relative pb-3 font-body text-sm font-medium transition-colors",
+            active === tab.key ? "text-navy" : "text-text-grey hover:text-navy"
+          )}
+        >
+          {tab.label}
+          {active === tab.key && <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-orange" />}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function tripValue(trip: Trip) {
   return trip.amountSettled ?? trip.invoiceAmount ?? trip.estimatedTotal ?? null;
@@ -160,6 +202,7 @@ function TicketRow({ ticket }: { ticket: MockKsrtcTicket }) {
  *  (sessionStorage), so they're merged in after mount. */
 export function YourTrips({ trips }: { trips: Trip[] }) {
   const [tickets, setTickets] = useState<MockKsrtcTicket[]>([]);
+  const [filter, setFilter] = useState<FilterKey>("all");
 
   useEffect(() => {
     setTickets(getUpcomingMockTickets());
@@ -181,13 +224,27 @@ export function YourTrips({ trips }: { trips: Trip[] }) {
     );
   }
 
-  const featured = trips.length > 0 ? trips.find((t) => t.status !== "draft") ?? trips[0] : null;
-  const restTrips = trips.filter((t) => t.id !== featured?.id);
+  const counts = getTripCounts(trips);
 
-  const rows: Row[] = [
-    ...restTrips.map((trip): Row => ({ kind: "trip", key: `trip-${trip.id}`, date: trip.startDate, trip })),
-    ...tickets.map((ticket): Row => ({ kind: "ticket", key: `ticket-${ticket.id}`, date: ticket.service.journeyDate, ticket })),
-  ].sort((a, b) => a.date.localeCompare(b.date));
+  // "All" keeps the original single-Featured-trip + row-list layout
+  // (tickets included). Any other tab drops the Featured split — a
+  // filtered view lists every matching trip uniformly, tickets excluded
+  // since they have no Active/Completed/Drafts status of their own.
+  let featured: Trip | null = null;
+  let rows: Row[];
+  if (filter === "all") {
+    featured = trips.length > 0 ? trips.find((t) => t.status !== "draft") ?? trips[0] : null;
+    const restTrips = trips.filter((t) => t.id !== featured?.id);
+    rows = [
+      ...restTrips.map((trip): Row => ({ kind: "trip", key: `trip-${trip.id}`, date: trip.startDate, trip })),
+      ...tickets.map((ticket): Row => ({ kind: "ticket", key: `ticket-${ticket.id}`, date: ticket.service.journeyDate, ticket })),
+    ].sort((a, b) => a.date.localeCompare(b.date));
+  } else {
+    rows = trips
+      .filter((t) => matchesFilter(t, filter))
+      .map((trip): Row => ({ kind: "trip", key: `trip-${trip.id}`, date: trip.startDate, trip }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
 
   return (
     <div>
@@ -201,16 +258,24 @@ export function YourTrips({ trips }: { trips: Trip[] }) {
         </Link>
       </div>
 
+      {trips.length > 0 && (
+        <div className="mt-5">
+          <FilterTabs active={filter} counts={counts} onChange={setFilter} />
+        </div>
+      )}
+
       {featured && (
         <div className="mt-6">
           <FeaturedTrip trip={featured} />
         </div>
       )}
 
-      {rows.length > 0 && (
-        <div className="mt-2 flex flex-col divide-y divide-navy/10 border-t border-navy/10">
+      {rows.length > 0 ? (
+        <div className={cn("flex flex-col divide-y divide-navy/10 border-t border-navy/10", featured ? "mt-2" : "mt-4")}>
           {rows.map((row) => (row.kind === "trip" ? <TripRow key={row.key} trip={row.trip} /> : <TicketRow key={row.key} ticket={row.ticket} />))}
         </div>
+      ) : (
+        filter !== "all" && <p className="mt-6 font-body text-sm text-text-grey">No trips in this view yet.</p>
       )}
     </div>
   );

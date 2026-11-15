@@ -19,8 +19,9 @@ import { CounterInput } from "@/components/ui/counter-input";
 import { CreateStepper } from "@/components/trips/create-stepper";
 import { TripTypeCard } from "@/components/trips/trip-type-card";
 import { TripSummaryPanel } from "@/components/trips/trip-summary-panel";
+import { DraftCostConsole } from "@/components/trips/cost/draft-cost-console";
 import { Template } from "@/lib/mock-templates";
-import { getBasicsSummary, getReviewReturnHref, getTripMode, saveBasicsSummary, saveTripMode, getServicesDraft, saveServicesDraft, getBackendTripId, saveBackendTripId, resetTripDraft } from "@/lib/listing-draft";
+import { ParticipantBreakdownEntry, getBasicsSummary, getReviewReturnHref, getTripMode, saveBasicsSummary, saveTripMode, getServicesDraft, saveServicesDraft, getBackendTripId, saveBackendTripId, resetTripDraft } from "@/lib/listing-draft";
 import { instantiateFromTemplate } from "@/lib/template-instantiate";
 import { ksrtcEligibilityReason } from "@/lib/transport-eligibility";
 import { KsrtcEligibilityNote } from "@/components/trips/transport/ksrtc-eligibility-note";
@@ -301,18 +302,24 @@ export function TripBasicsForm({
     [travelerCount, isIndividual]
   );
 
-  // Downstream steps (Services → Transport) need real group size and dates
-  // to validate vehicle capacity — write them into the shared listingDraft
-  // as the organizer fills them in, rather than re-deriving or faking them.
-  useEffect(() => {
-    if (!basicsHydrated) return;
-    const participantBreakdown =
+  // Shared by the save-effect below and the live Cost Console preview —
+  // one derivation of "who counts as a pricing participant", never two.
+  const participantBreakdown: ParticipantBreakdownEntry[] | undefined = useMemo(
+    () =>
       tripMode !== "pilgrimage" && (tripType === "school" || tripType === "college")
         ? [
             { label: "Students", count: students },
             { label: "Staff", count: staff },
           ]
-        : undefined;
+        : undefined,
+    [tripMode, tripType, students, staff]
+  );
+
+  // Downstream steps (Services → Transport) need real group size and dates
+  // to validate vehicle capacity — write them into the shared listingDraft
+  // as the organizer fills them in, rather than re-deriving or faking them.
+  useEffect(() => {
+    if (!basicsHydrated) return;
     saveBasicsSummary({
       tripName: tripName || "Untitled Trip",
       // A pilgrimage trip is always a group headcount, never one of the
@@ -647,7 +654,7 @@ export function TripBasicsForm({
             </motion.div>
           </div>
 
-          <motion.div variants={item} className="lg:col-span-2">
+          <motion.div variants={item} className="flex flex-col gap-5 lg:col-span-2">
             <TripSummaryPanel
               tripName={tripName}
               tripTypeLabel={tripMode === "pilgrimage" ? "Pilgrimage" : TRIP_TYPE_LABELS[tripType]}
@@ -656,6 +663,7 @@ export function TripBasicsForm({
               durationLabel={durationLabel}
               isPilgrimage={tripMode === "pilgrimage"}
             />
+            <DraftCostConsole liveParticipantCount={travelerCount} liveParticipantBreakdown={participantBreakdown ?? []} />
           </motion.div>
         </form>
       </motion.div>

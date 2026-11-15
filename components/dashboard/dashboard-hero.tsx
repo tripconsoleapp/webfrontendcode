@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Bell, Search } from "lucide-react";
-import { getInitials, MOCK_USER } from "@/lib/mock-user";
 import { Trip, getTripActionHref } from "@/lib/mock-trips";
 
 const UNREAD_NOTIFICATIONS = 3;
@@ -19,12 +18,6 @@ const QUICK_STARTS = [
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1658051161493-1d311c4c7b4d?auto=format&fit=crop&w=1800&q=80";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-
-const STATS_ORDER = [
-  ["active", "Active"],
-  ["completed", "Completed"],
-  ["draft", "Drafts"],
-] as const;
 
 function todayLabel() {
   return new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
@@ -46,22 +39,20 @@ function daysUntil(dateStr: string) {
  *  are derived from the trips list. */
 export function DashboardHero({
   name,
+  avatarInitials,
   roleLabel,
   draftTrip,
   nextTrip = null,
-  counts,
 }: {
   name: string;
+  avatarInitials: string;
   roleLabel: string;
   draftTrip: Trip | null;
   nextTrip?: Trip | null;
-  counts: { active: number; completed: number; draft: number };
 }) {
   const shouldReduce = useReducedMotion();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const totalTrips = counts.active + counts.completed + counts.draft;
-  const showStats = totalTrips > 0;
 
   const mode: "draft" | "next" | "new" = draftTrip ? "draft" : nextTrip ? "next" : "new";
   const heroImage = (draftTrip ?? nextTrip)?.imageUrl || FALLBACK_IMAGE;
@@ -138,12 +129,12 @@ export function DashboardHero({
             aria-label="Profile"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white font-body text-sm font-semibold text-navy transition-transform hover:scale-105"
           >
-            {getInitials(MOCK_USER.fullName)}
+            {avatarInitials}
           </Link>
         </div>
       </motion.div>
 
-      <div className="relative z-10 p-5 pb-8 sm:p-8 sm:pb-10">
+      <div className="relative z-10 p-5 sm:p-8">
         <div className="max-w-2xl">
           <motion.div variants={fadeUp}>
             <p className="font-body text-sm font-semibold uppercase tracking-[0.14em] text-mint">{eyebrow}</p>
@@ -162,44 +153,31 @@ export function DashboardHero({
             </motion.div>
           )}
 
-          <motion.div variants={fadeUp} className="mt-6 flex flex-wrap items-center justify-between gap-5">
-            <div className="flex flex-wrap items-center gap-4">
-              <Link
-                href={primaryHref}
-                className="group inline-flex items-center gap-2 rounded-xl bg-orange px-6 py-3 font-body text-sm font-semibold text-white transition-colors hover:bg-orange/90"
-              >
-                {primaryLabel}
-                <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
-              </Link>
+          <motion.div variants={fadeUp} className="mt-6 flex flex-wrap items-center gap-4">
+            <Link
+              href={primaryHref}
+              className="group inline-flex items-center gap-2 rounded-xl bg-orange px-6 py-3 font-body text-sm font-semibold text-white transition-colors hover:bg-orange/90"
+            >
+              {primaryLabel}
+              <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
 
-              {mode === "new" ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {QUICK_STARTS.map((option) => (
-                    <Link
-                      key={option.href}
-                      href={option.href}
-                      className="rounded-xl border border-white/25 px-4 py-2.5 font-body text-sm font-medium text-white/90 backdrop-blur-sm transition-colors hover:bg-white/10"
-                    >
-                      {option.label}
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <Link href="/trips/new" className="font-body text-sm font-medium text-white/90 underline-offset-4 transition-colors hover:text-white hover:underline">
-                  + New Trip
-                </Link>
-              )}
-            </div>
-
-            {showStats && (
-              <div className="flex shrink-0 items-center gap-5">
-                {STATS_ORDER.map(([key, label]) => (
-                  <Link key={key} href={`/trips?status=${key}`} className="group flex flex-col items-start">
-                    <span className="font-serif text-2xl text-white transition-colors group-hover:text-mint">{counts[key]}</span>
-                    <span className="font-body text-[10px] font-semibold uppercase tracking-wide text-white/60">{label}</span>
+            {mode === "new" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {QUICK_STARTS.map((option) => (
+                  <Link
+                    key={option.href}
+                    href={option.href}
+                    className="rounded-xl border border-white/25 px-4 py-2.5 font-body text-sm font-medium text-white/90 backdrop-blur-sm transition-colors hover:bg-white/10"
+                  >
+                    {option.label}
                   </Link>
                 ))}
               </div>
+            ) : (
+              <Link href="/trips/new" className="font-body text-sm font-medium text-white/90 underline-offset-4 transition-colors hover:text-white hover:underline">
+                + New Trip
+              </Link>
             )}
           </motion.div>
         </div>

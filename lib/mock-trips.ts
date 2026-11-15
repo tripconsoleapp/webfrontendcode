@@ -15,6 +15,10 @@ export interface Trip {
   imageUrl: string;
   tags: string[];
   currentStepLabel?: string;
+  /** Set only on trips created through lib/user-trips.ts's autosave — the
+   *  real demo trips below predate that field and never set it. Used to
+   *  pick the most recently edited draft when a user has more than one. */
+  lastEditedAt?: string;
 }
 
 export const MOCK_TRIPS: Trip[] = [

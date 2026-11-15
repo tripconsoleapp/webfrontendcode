@@ -6,12 +6,15 @@ import { motion, useReducedMotion } from "motion/react";
 import { Check, FileCheck } from "lucide-react";
 import { getBasicsSummary, getServicesDraft, getSubmittedTrip, getTripRecord, saveTripRecord } from "@/lib/listing-draft";
 import { computeTripPricing, createCostSnapshot, generateTripReference } from "@/lib/trip-operations";
+import { useAuth } from "@/lib/auth-context";
+import { setTripStatus } from "@/lib/user-trips";
 
 const STAGE_LABELS = ["Validating trip details", "Locking cost snapshot", "Creating trip submission", "Sending to operations queue"];
 
 export function SubmissionProcessing() {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
+  const { user } = useAuth();
   const [stageIndex, setStageIndex] = useState(-1);
   const startedRef = useRef(false);
 
@@ -79,11 +82,16 @@ export function SubmissionProcessing() {
         verification: { ...trip.verification, status: "pending", snapshotId: snapshot.id, reviewedAt: null, notes: null, affectedSection: null },
       });
 
+      // Mirrors the submission into this organizer's own dashboard trip
+      // list (lib/user-trips.ts) — moves it out of "Continue where you
+      // left off" and into the Active count, same id as the record above.
+      if (user) setTripStatus(user.userId, trip.id, "submitted");
+
       router.replace("/trips/create/submitted");
     }
 
     run();
-  }, [router, shouldReduce]);
+  }, [router, shouldReduce, user]);
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-8 py-16 text-center">

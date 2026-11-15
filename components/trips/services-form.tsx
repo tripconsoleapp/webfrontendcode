@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CreateStepper } from "@/components/trips/create-stepper";
+import { DraftCostConsole } from "@/components/trips/cost/draft-cost-console";
 import { formatCurrency } from "@/lib/mock-trips";
 import { SERVICE_META, ServiceId } from "@/lib/service-meta";
 import {
@@ -30,9 +31,10 @@ import {
   getTripMode,
   saveServicesDraft,
 } from "@/lib/listing-draft";
-import { hotelServiceCost, staySummaryCounts } from "@/lib/hotel-stays";
-import { mealCounts, mealPlanTotal } from "@/lib/meal-plan";
-import { activityCounts, planTotal } from "@/lib/activity-plan";
+import { staySummaryCounts } from "@/lib/hotel-stays";
+import { mealCounts } from "@/lib/meal-plan";
+import { activityCounts } from "@/lib/activity-plan";
+import { computeTripPricing } from "@/lib/trip-operations";
 import { useTripContext } from "@/lib/use-trip-context";
 import { useTripMode } from "@/lib/use-trip-mode";
 import { isKsrtcEligible } from "@/lib/transport-eligibility";
@@ -47,7 +49,7 @@ const ICONS: Record<ServiceId, typeof Car> = {
 export function ServicesForm({ template }: { template?: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
-  const { passengerCount, isIndividual, ready: tripReady } = useTripContext();
+  const { passengerCount, isIndividual, participantBreakdown, ready: tripReady } = useTripContext();
   const { mode } = useTripMode();
 
   const [services, setServices] = useState<ServicesDraft>(DEFAULT_SERVICES_DRAFT);
@@ -73,13 +75,17 @@ export function ServicesForm({ template }: { template?: string }) {
   }`;
   const templateQuery = template ? `?template=${template}` : "";
 
-  const vehicleCost = services.vehicle.configured
-    ? services.vehicle.vehicles.reduce((sum, v) => sum + v.price, 0)
-    : 0;
-  const hotelCost = services.hotel.configured ? hotelServiceCost(services.hotel.stays) : 0;
-  const restaurantCost = services.restaurant.configured ? mealPlanTotal(services.restaurant.meals) : 0;
-  const activitiesCost = services.activities.configured ? planTotal(services.activities.destinations) : 0;
-  const subtotal = vehicleCost + hotelCost + restaurantCost + activitiesCost;
+  // Phase 17: the one pricing call this page needs — components/trips/
+  // cost/draft-cost-console.tsx (rendered below) computes its own total
+  // from the same `services`/participant inputs via this identical
+  // function, never a second formula. The four per-service numbers below
+  // (used by the "Selected Vehicle/Hotel/..." rows further down) now read
+  // straight off this result instead of re-deriving themselves inline.
+  const pricing = computeTripPricing(services, { passengerCount, participantBreakdown });
+  const vehicleCost = pricing.serviceTotals.vehicle;
+  const hotelCost = pricing.serviceTotals.hotel;
+  const restaurantCost = pricing.serviceTotals.dining;
+  const activitiesCost = pricing.serviceTotals.activities;
 
   const incompleteSingle = (["vehicle", "hotel", "restaurant", "activities"] as const).filter(
     (id) => services[id].enabled && !services[id].configured
@@ -339,60 +345,38 @@ export function ServicesForm({ template }: { template?: string }) {
           })}
         </motion.div>
 
-        <div className="lg:sticky lg:top-8 lg:h-fit">
-          <div className="rounded-2xl bg-navy/[0.02] p-5">
-            <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">
-              Cost Breakdown
-            </p>
-            <div className="mt-3 flex flex-col gap-2 font-body text-sm text-navy">
-              <CostLine label="Vehicle" value={vehicleCost} />
-              <CostLine label="Hotel" value={hotelCost} />
-              <CostLine label="Dining" value={restaurantCost} />
-              {mode !== "pilgrimage" && <CostLine label="Activities" value={activitiesCost} />}
-            </div>
-            <div className="mt-3 flex items-center justify-between border-t border-navy/10 pt-3">
-              <span className="font-body text-sm font-semibold text-navy">
-                Estimated Total
-              </span>
-              {/* Plain, unanimated span — not AnimatePresence/key-swapped.
-                  The mount effect below (which reads the real persisted
-                  draft) can change `subtotal` moments after this component
-                  first mounts, in the same commit as React's hydration. A
-                  keyed AnimatePresence child mounted right at that boundary
-                  reliably ends up orphaned by Framer Motion in this app
-                  (confirmed empirically across several AnimatePresence
-                  configurations — `mode="wait"`, default mode, with and
-                  without `initial={false}`): the pre-hydration child never
-                  gets properly tracked, so it either blocks the real value
-                  from ever appearing or sits on screen indefinitely
-                  overlapping it. A static span has no such lifecycle to
-                  race and always reflects the current `subtotal` exactly —
-                  the page's other animations (card stagger, expand/collapse)
-                  are untouched. */}
-              <span className="font-heading text-lg font-bold text-navy">
-                {formatCurrency(subtotal)}
-              </span>
-            </div>
+        <div className="flex flex-col gap-4 lg:sticky lg:top-8 lg:h-fit">
+          {/* Phase 17: the Draft-mode Cost Console, not the old ad-hoc
+             "Cost Breakdown" card (which re-derived the same four totals
+             with its own inline formulas — now replaced, not duplicated).
+             `liveServices`/`liveParticipantCount`/`liveParticipantBreakdown`
+             make it reflect this page's own in-progress `services` state
+             immediately, without waiting for this component to remount. */}
+          <DraftCostConsole
+            liveServices={services}
+            liveParticipantCount={passengerCount}
+            liveParticipantBreakdown={participantBreakdown}
+            defaultExpanded
+          />
 
-            {hasInvalidKsrtcSelection && (
-              <div className="mt-4 flex items-start gap-2 rounded-xl bg-destructive-soft px-3 py-2.5">
-                <AlertCircle size={15} className="mt-0.5 shrink-0 text-destructive" />
-                <p className="font-body text-xs text-destructive">
-                  Vehicle selection needs attention — the confirmed KSRTC option no longer fits this group size.
-                </p>
-              </div>
-            )}
+          {hasInvalidKsrtcSelection && (
+            <div className="flex items-start gap-2 rounded-xl bg-destructive-soft px-3 py-2.5">
+              <AlertCircle size={15} className="mt-0.5 shrink-0 text-destructive" />
+              <p className="font-body text-xs text-destructive">
+                Vehicle selection needs attention — the confirmed KSRTC option no longer fits this group size.
+              </p>
+            </div>
+          )}
 
-            {incompleteTitles.length > 0 && (
-              <div className="mt-4 flex items-start gap-2 rounded-xl bg-orange/10 px-3 py-2.5">
-                <AlertCircle size={15} className="mt-0.5 shrink-0 text-orange" />
-                <p className="font-body text-xs text-orange">
-                  {incompleteTitles.join(", ")} selection required before
-                  continuing.
-                </p>
-              </div>
-            )}
-          </div>
+          {incompleteTitles.length > 0 && (
+            <div className="flex items-start gap-2 rounded-xl bg-orange/10 px-3 py-2.5">
+              <AlertCircle size={15} className="mt-0.5 shrink-0 text-orange" />
+              <p className="font-body text-xs text-orange">
+                {incompleteTitles.join(", ")} selection required before
+                continuing.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -422,17 +406,6 @@ export function ServicesForm({ template }: { template?: string }) {
           </motion.button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function CostLine({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-text-grey">{label}</span>
-      <span className={cn("font-medium", value === 0 && "text-text-grey/60")}>
-        {value > 0 ? formatCurrency(value) : "—"}
-      </span>
     </div>
   );
 }

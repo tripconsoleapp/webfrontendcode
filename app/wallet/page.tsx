@@ -1,11 +1,13 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
-import { WalletView } from "@/components/wallet/wallet-view";
-import { MOCK_TRANSACTIONS } from "@/lib/mock-wallet";
+import { WalletContent } from "@/components/wallet/wallet-content";
 
 export default function WalletPage() {
   return (
     <AppShell>
-      <WalletView transactions={MOCK_TRANSACTIONS} />
+      <Suspense fallback={null}>
+        <WalletContent />
+      </Suspense>
     </AppShell>
   );
 }
