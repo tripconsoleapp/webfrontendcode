@@ -21,6 +21,7 @@ import {
 import { ListingsList } from "@/components/operator/listings-list";
 import { ListingDetailDialog } from "@/components/operator/listing-detail-dialog";
 import { ListingEditDialog, ListingEditValues } from "@/components/operator/listing-edit-dialog";
+import { FilterPillGroup } from "@/components/operator/filter-pill-group";
 
 const CATEGORY_TABS: { id: "all" | BusinessType; label: string }[] = [
   { id: "all", label: "All" },
@@ -95,10 +96,24 @@ export function ListingsContent() {
     );
   }
 
-  const counts = getListingCounts(listings);
   const formalLevel = getFormalVerificationLevel(state);
   const hasAnyListings = listings.length > 0;
   const hasFiltersApplied = category !== "all" || status !== "all" || search.trim().length > 0;
+
+  const categoryCounts = {
+    all: listings.length,
+    vehicle_provider: listings.filter((l) => l.category === "vehicle_provider").length,
+    hotel: listings.filter((l) => l.category === "hotel").length,
+    restaurant: listings.filter((l) => l.category === "restaurant").length,
+  };
+  const categoryFiltered = listings.filter((l) => category === "all" || l.category === category);
+  const statusCountTotals = getListingCounts(categoryFiltered);
+  const statusCounts: Record<ListingStatus, number> = {
+    draft: statusCountTotals.draft,
+    pending_review: statusCountTotals.pendingReview,
+    approved: statusCountTotals.approved,
+    rejected: statusCountTotals.rejected,
+  };
 
   function handleEditSave(id: string, values: ListingEditValues, resubmit: boolean) {
     const existing = listings!.find((l) => l.id === id);
@@ -132,49 +147,13 @@ export function ListingsContent() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            { label: "Total Listings", value: counts.total },
-            { label: "Active Listings", value: counts.approved },
-            { label: "Pending Review", value: counts.pendingReview },
-            { label: "Rejected Listings", value: counts.rejected },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-2xl border border-navy/10 bg-white p-6">
-              <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">{stat.label}</p>
-              <p className="mt-2 font-heading text-2xl font-bold text-navy">{stat.value}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-4 rounded-2xl border border-navy/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORY_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCategory(tab.id)}
-                className={`rounded-full px-3.5 py-2 font-body text-sm font-medium transition-colors ${
-                  category === tab.id ? "bg-navy text-white" : "text-navy/70 hover:bg-navy/5"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as typeof status)}
-              className="rounded-xl border border-navy/10 bg-white px-3 py-2.5 font-body text-sm text-navy focus:border-navy/30 focus:outline-none"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
+        <div className="flex flex-col gap-4 rounded-2xl border border-navy/10 bg-white p-4" style={{ boxShadow: "var(--tc-shadow-card)" }}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <FilterPillGroup
+              value={category}
+              onChange={setCategory}
+              options={CATEGORY_TABS.map((tab) => ({ ...tab, count: categoryCounts[tab.id] }))}
+            />
             <div className="relative">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-navy/40" />
               <input
@@ -182,9 +161,20 @@ export function ListingsContent() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name"
-                className="w-full min-w-[180px] rounded-xl border border-navy/10 bg-white py-2.5 pl-8 pr-3 font-body text-sm text-navy focus:border-navy/30 focus:outline-none"
+                className="w-full min-w-[200px] rounded-xl border border-navy/10 bg-white py-2.5 pl-8 pr-3 font-body text-sm text-navy focus:border-navy/30 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div className="border-t border-navy/10 pt-3">
+            <FilterPillGroup
+              value={status}
+              onChange={setStatus}
+              options={STATUS_OPTIONS.map((opt) => ({
+                ...opt,
+                count: opt.id === "all" ? categoryFiltered.length : statusCounts[opt.id],
+              }))}
+            />
           </div>
         </div>
 

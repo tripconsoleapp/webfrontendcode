@@ -25,6 +25,12 @@ export interface TripContext {
   stops: DestinationStopSummary[];
   startLocationId: string;
   startLocationName: string;
+  /** Optional and additive (Phase C.1) — undefined for an older draft or a
+   *  start that was never geocoded. Lets the Itinerary step fetch a real
+   *  OSRM leg for the first transfer instead of requiring the start to be
+   *  one of the fixed KERALA_LOCATIONS catalog entries. */
+  startLocationLat?: number;
+  startLocationLng?: number;
   /** False until the client-only sessionStorage read has run. Screens that
    *  depend on passengerCount for capacity math should treat a not-ready
    *  context as "still loading" rather than "zero passengers". */
@@ -43,6 +49,8 @@ const EMPTY: TripContext = {
   stops: [],
   startLocationId: "",
   startLocationName: "",
+  startLocationLat: undefined,
+  startLocationLng: undefined,
   ready: false,
 };
 
@@ -69,6 +77,8 @@ export function useTripContext(): TripContext {
       stops: destinations?.stops ?? [],
       startLocationId: destinations?.startLocationId ?? "",
       startLocationName: destinations?.startLocationName ?? "",
+      startLocationLat: destinations?.startLocationLat,
+      startLocationLng: destinations?.startLocationLng,
       ready: true,
     });
   }, []);

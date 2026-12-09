@@ -6,11 +6,12 @@ import { motion, useReducedMotion, type Variants } from "motion/react";
 import { AlertTriangle, ArrowRight, Circle } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
-import { ItineraryDraft, getBackendTripId, getItineraryDraft, saveItineraryDraft } from "@/lib/listing-draft";
-import { dayPlannedMinutes, dayTotalCost } from "@/lib/itinerary";
+import { ItineraryDraft, getBackendTripId, getItineraryDraft, getServicesDraft, saveItineraryDraft } from "@/lib/listing-draft";
+import { buildRoadLegsForItinerary, dayPlannedMinutes, dayTotalCost, generateItinerary, isItineraryOrderStale } from "@/lib/itinerary";
 import { ItineraryContextHeader, TravelerSummary } from "./itinerary-context-header";
 import { useAuth } from "@/lib/auth-context";
 import { findItineraryConfigurationSnapshot, type BackendTripService } from "@/lib/itinerary-service-api";
+import { FormError } from "@/components/ui/form-error";
 
 function formatPlannedHours(minutes: number) {
   const hours = minutes / 60;
@@ -29,6 +30,8 @@ export function ItineraryOverview({ template }: { template?: string }) {
   const { authedFetch } = useAuth();
 
   const [itinerary, setItinerary] = useState<ItineraryDraft | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenerateError, setRegenerateError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +87,34 @@ export function ItineraryOverview({ template }: { template?: string }) {
   }
 
   const destinationCount = new Set(itinerary.days.map((d) => d.destinationId)).size;
+  // The organizer reordered/added/removed a destination after this
+  // itinerary was generated — never silently keep showing the old
+  // sequence as current. Regeneration is an explicit action below, never
+  // automatic, so a manually edited itinerary is never discarded unseen.
+  const stale = trip.ready && isItineraryOrderStale(itinerary, trip.stops.map((s) => s.id));
+
+  async function handleRegenerate() {
+    setRegenerating(true);
+    setRegenerateError(null);
+    try {
+      const services = getServicesDraft();
+      const roadLegs = await buildRoadLegsForItinerary(trip.startLocationLat, trip.startLocationLng, trip.stops);
+      const fresh = generateItinerary({
+        stops: trip.stops,
+        startDate: trip.startDate,
+        startLocationId: trip.startLocationId,
+        startLocationName: trip.startLocationName,
+        services,
+        roadLegs,
+      });
+      saveItineraryDraft(fresh);
+      setItinerary(fresh);
+    } catch {
+      setRegenerateError("Couldn't regenerate the itinerary. Please try again.");
+    } finally {
+      setRegenerating(false);
+    }
+  }
 
   const container: Variants = { hidden: {}, show: { transition: { staggerChildren: shouldReduce ? 0 : 0.08 } } };
   const item: Variants = shouldReduce
@@ -103,6 +134,36 @@ export function ItineraryOverview({ template }: { template?: string }) {
           <Circle size={8} className="fill-orange" /> Draft &mdash; you can edit before submitting
         </p>
       </div>
+
+      {stale && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-orange/30 bg-orange/5 p-5">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-orange" />
+            <div>
+              <p className="font-body text-sm font-semibold text-navy">
+                This itinerary is out of date
+              </p>
+              <p className="mt-1 font-body text-sm text-text-grey">
+                The destinations below no longer match your current route order on the Destinations
+                &amp; Route step. Regenerating will rebuild the day-by-day plan to match your current
+                destinations and nights &mdash; any activities, meals, or blocks you&apos;ve added or
+                edited by hand in the existing itinerary will be replaced.
+              </p>
+            </div>
+          </div>
+          {regenerateError && <FormError message={regenerateError} />}
+          <div>
+            <button
+              type="button"
+              onClick={handleRegenerate}
+              disabled={regenerating}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-orange px-5 py-2.5 font-body text-sm font-semibold text-white transition-colors hover:bg-orange/90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {regenerating ? "Regenerating..." : "Regenerate Itinerary"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col">
         {itinerary.days.map((day) => {

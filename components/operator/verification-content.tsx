@@ -7,7 +7,13 @@ import { UserCog } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { OperatorShell } from "@/components/layout/operator/operator-shell";
 import { useOperatorOnboardingState } from "@/lib/use-operator-onboarding-state";
-import { OperatorOnboardingState, getFormalVerificationLevel, setFormalVerificationLevel } from "@/lib/operator-onboarding";
+import {
+  OperatorOnboardingState,
+  getFormalVerificationLevel,
+  setFormalVerificationLevel,
+  OPERATOR_LADDER_STEPS,
+  OPERATOR_LADDER_INDEX,
+} from "@/lib/operator-onboarding";
 import {
   VerificationDocument,
   RequiredDocumentSlot,
@@ -24,6 +30,17 @@ import { VerificationProgressCard } from "@/components/operator/verification/ver
 import { DocumentUploadCard } from "@/components/operator/verification/document-upload-card";
 import { AdminSimulationPanel } from "@/components/operator/verification/admin-simulation-panel";
 import { StatusUpdateBanner } from "@/components/operator/status-update-banner";
+import { VerificationLadder } from "@/components/shared/verification-ladder";
+
+/** Phase 3: explains the operator's CURRENT state in one sentence, plus
+ *  what unlocks the next tier — the ladder shows the shape of the
+ *  progression, this is the plain-language "what does this mean for me
+ *  right now" companion to it. */
+const STATE_EXPLANATION: Record<string, string> = {
+  unverified: "Your listings stay hidden from organizers until your required documents are submitted and approved. Submit the documents below to start the review.",
+  verified: "Your listings are visible to organizers. Trusted is a higher tier an admin grants at their discretion for operators they choose to feature — it isn't something you apply for directly.",
+  trusted: "You hold the highest verification tier. Organizers planning school and institutional trips see your listings with preferred placement.",
+};
 
 export function VerificationContent() {
   const { state: onboardingState, loaded } = useOperatorOnboardingState();
@@ -113,13 +130,27 @@ export function VerificationContent() {
         <StatusUpdateBanner message={successMessage} onDismiss={() => setSuccessMessage(null)} />
 
         <div>
-          <h3 className="mb-3 font-heading text-lg font-semibold text-navy">Verification Overview</h3>
+          <VerificationLadder steps={OPERATOR_LADDER_STEPS} currentIndex={OPERATOR_LADDER_INDEX[formalLevel]} variant="operator" />
+          <p className="mt-3 font-body text-sm text-navy/80">{STATE_EXPLANATION[formalLevel]}</p>
+        </div>
+
+        <div>
+          <h3 className="mb-1 font-heading text-lg font-semibold text-navy">Review Status vs. Verification Level</h3>
+          <p className="mb-3 font-body text-sm text-text-grey">
+            These are two separate things: <span className="font-medium text-navy">Review Status</span> tracks whether your
+            business registration itself has been submitted; <span className="font-medium text-navy">Verification Level</span>{" "}
+            is the formal tier above that determines what organizers see.
+          </p>
           <VerificationCards reviewStatus={record.verificationStatus} formalLevel={formalLevel} />
         </div>
 
-        <VerificationLevelCard formalLevel={formalLevel} documents={documents} />
-
-        <VerificationProgressCard progress={progress} />
+        <div>
+          <h3 className="mb-3 font-heading text-lg font-semibold text-navy">Progressing to the Next Level</h3>
+          <div className="flex flex-col gap-4">
+            <VerificationLevelCard formalLevel={formalLevel} documents={documents} />
+            <VerificationProgressCard progress={progress} />
+          </div>
+        </div>
 
         <div>
           <h3 className="mb-1 font-heading text-lg font-semibold text-navy">Documents</h3>

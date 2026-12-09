@@ -284,6 +284,19 @@ export function TripBasicsForm({
     [startDate, endDate]
   );
 
+  // Same invalid-range rule as the Map Planner Lab's TripDatesSelector
+  // (components/map-planner-lab/trip-dates-selector.tsx) — end date must
+  // not fall before start date once both are set.
+  const invalidDateRange = Boolean(startDate && endDate && endDate < startDate);
+
+  // Mirrors the Map Planner Lab's handleStartChange: moving the start date
+  // past an already-chosen end date advances the end date forward instead
+  // of leaving an invalid range sitting in state.
+  function handleStartDateChange(value: string) {
+    setStartDate(value);
+    if (value && endDate && endDate < value) setEndDate(value);
+  }
+
   const travelerCount = useMemo(() => {
     if (tripMode === "pilgrimage") return pilgrims;
     if (tripType === "school" || tripType === "college") return students + staff;
@@ -320,6 +333,10 @@ export function TripBasicsForm({
   // as the organizer fills them in, rather than re-deriving or faking them.
   useEffect(() => {
     if (!basicsHydrated) return;
+    // An end date before the start date is never persisted — the draft
+    // keeps whatever valid basics summary it already had until the
+    // organizer fixes the range (inline error below the End field).
+    if (invalidDateRange) return;
     saveBasicsSummary({
       tripName: tripName || "Untitled Trip",
       // A pilgrimage trip is always a group headcount, never one of the
@@ -331,11 +348,16 @@ export function TripBasicsForm({
       startDate,
       endDate,
     });
-  }, [basicsHydrated, tripMode, tripName, tripType, travelerCount, startDate, endDate, students, staff]);
+  }, [basicsHydrated, invalidDateRange, tripMode, tripName, tripType, travelerCount, startDate, endDate, students, staff]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitError(null);
+
+    // An invalid date range is never submitted — the inline error below
+    // the End field already explains why; nothing to save is a valid
+    // Basics summary while this is true.
+    if (invalidDateRange) return;
 
     // Only the plain Start-from-Scratch path creates a backend trip in this
     // phase — Templates, Join Scheduled Trip, and Pilgrimage keep their
@@ -563,13 +585,15 @@ export function TripBasicsForm({
                   label="Start"
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
                   required
                 />
                 <Input
                   label="End"
                   type="date"
                   value={endDate}
+                  min={startDate || undefined}
+                  error={invalidDateRange ? "End date can't be before the start date." : undefined}
                   onChange={(e) => setEndDate(e.target.value)}
                   required
                 />
@@ -639,7 +663,7 @@ export function TripBasicsForm({
                 </p>
                 <motion.button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || invalidDateRange}
                   whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.98 }}
                   className={buttonVariants({

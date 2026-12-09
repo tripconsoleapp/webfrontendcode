@@ -7,10 +7,11 @@ import { cn } from "@/lib/cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { SharedLocationPicker, type GeocodedPlace } from "@/components/trips/location/shared-location-picker";
-import { KeralaLocation, driveTimeBetween } from "@/lib/kerala-locations";
+import { KeralaLocation, formatDuration } from "@/lib/kerala-locations";
 import { DestinationStop } from "@/components/trips/itinerary-stop-card";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 import { FormError } from "@/components/ui/form-error";
+import { useRoadRoute } from "@/lib/use-road-route";
 
 interface AddDestinationDrawerProps {
   open: boolean;
@@ -20,6 +21,12 @@ interface AddDestinationDrawerProps {
    *  map as small numbered markers for context. */
   contextStops: KeralaLocation[];
   editingStop?: DestinationStop;
+  /** Optional and additive — when adding (not editing) and this is set, the
+   *  picker opens already showing this place instead of blank, e.g. after a
+   *  map tap elsewhere has already resolved a place. Ignored while editing.
+   *  Omitted (the default everywhere today) means the drawer opens exactly
+   *  as before. */
+  initialPlace?: GeocodedPlace | null;
   onClose: () => void;
   onSubmit: (stop: DestinationStop) => void;
   /** Set while a backend save is in flight (Start-from-Scratch trips only —
@@ -34,6 +41,7 @@ export function AddDestinationDrawer({
   previousStop,
   contextStops,
   editingStop,
+  initialPlace,
   onClose,
   onSubmit,
   submitting,
@@ -53,13 +61,18 @@ export function AddDestinationDrawer({
       setDays(Math.max(1, editingStop.nights || 1));
       setOvernight(editingStop.overnight);
     } else {
-      setPlace(null);
+      setPlace(initialPlace ?? null);
       setDays(1);
       setOvernight(true);
     }
-  }, [open, editingStop]);
+  }, [open, editingStop, initialPlace]);
 
-  const travelTime = place ? driveTimeBetween(previousStop, { id: place.id, name: place.name, district: place.district, x: 0, y: 0, lat: place.lat, lng: place.lng }) : null;
+  // Real road distance/time (lib/routing.ts) for just this one leg,
+  // previousStop → the place being added/edited — replaces the old
+  // straight-line driveTimeBetween estimate this drawer used to show.
+  const routePoints = place ? [previousStop, { lat: place.lat, lng: place.lng }] : [];
+  const { legs: drawerLegs, loading: drawerRouteLoading } = useRoadRoute(routePoints);
+  const travelLeg = drawerLegs[0];
 
   // Don't mark the stop currently being edited as a context marker on its
   // own picker — it would just sit exactly under the active pin.
@@ -212,11 +225,24 @@ export function AddDestinationDrawer({
                 )}
               </AnimatePresence>
 
-              {travelTime && (
-                <div className="flex items-center gap-2 rounded-lg bg-mint/15 px-4 py-3 font-body text-base text-navy">
+              {place && (
+                <div
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-4 py-3 font-body text-base text-navy",
+                    travelLeg?.status === "unavailable" ? "bg-orange/10" : "bg-mint/15"
+                  )}
+                >
                   <Clock size={14} className="shrink-0 text-navy/70" />
-                  Estimated travel time from {previousStop.name}:{" "}
-                  <span className="font-semibold">~{travelTime}</span>
+                  {drawerRouteLoading ? (
+                    <>Calculating road route from {previousStop.name}...</>
+                  ) : travelLeg?.status === "ok" ? (
+                    <>
+                      Estimated travel time from {previousStop.name}:{" "}
+                      <span className="font-semibold">~{formatDuration(travelLeg.durationMin / 60)}</span> ({travelLeg.distanceKm} km)
+                    </>
+                  ) : travelLeg?.status === "unavailable" ? (
+                    <>Road route unavailable from {previousStop.name}</>
+                  ) : null}
                 </div>
               )}
             </div>

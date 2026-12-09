@@ -13,13 +13,13 @@ import {
   OperatorBooking,
   BookingFilterStatus,
   getOperatorBookings,
-  getBookingCounts,
   matchesStatusFilter,
   updateBookingStatus,
 } from "@/lib/operator-bookings-mock";
 import { BookingsList } from "@/components/operator/bookings-list";
 import { BookingDetailDialog } from "@/components/operator/booking-detail-dialog";
 import { StatusUpdateBanner } from "@/components/operator/status-update-banner";
+import { FilterPillGroup } from "@/components/operator/filter-pill-group";
 
 const CATEGORY_TABS: { id: "all" | BusinessType; label: string }[] = [
   { id: "all", label: "All" },
@@ -106,9 +106,24 @@ export function BookingsContent() {
     );
   }
 
-  const counts = getBookingCounts(bookings);
   const hasAnyBookings = bookings.length > 0;
   const hasFiltersApplied = category !== "all" || status !== "all" || search.trim().length > 0;
+  const totalAgreedValue = bookings.reduce((sum, b) => sum + b.amount, 0);
+
+  const categoryCounts = {
+    all: bookings.length,
+    vehicle_provider: bookings.filter((b) => b.category === "vehicle_provider").length,
+    hotel: bookings.filter((b) => b.category === "hotel").length,
+    restaurant: bookings.filter((b) => b.category === "restaurant").length,
+  };
+  const categoryFiltered = bookings.filter((b) => category === "all" || b.category === category);
+  const statusCounts: Record<Exclude<BookingFilterStatus, "all">, number> = {
+    confirmed: categoryFiltered.filter((b) => matchesStatusFilter(b, "confirmed")).length,
+    upcoming: categoryFiltered.filter((b) => matchesStatusFilter(b, "upcoming")).length,
+    in_progress: categoryFiltered.filter((b) => matchesStatusFilter(b, "in_progress")).length,
+    completed: categoryFiltered.filter((b) => matchesStatusFilter(b, "completed")).length,
+    cancelled: categoryFiltered.filter((b) => matchesStatusFilter(b, "cancelled")).length,
+  };
 
   function handleUpdateStatus(id: string, next: "in_progress" | "completed") {
     const updated = updateBookingStatus(id, next);
@@ -120,58 +135,32 @@ export function BookingsContent() {
   return (
     <OperatorShell title="Assigned Bookings" businessName={state.business.businessName}>
       <div className="flex flex-col gap-6 pb-10">
-        <div>
-          <h2 className="font-heading text-2xl font-bold text-navy">Assigned Bookings</h2>
-          <p className="mt-1 font-body text-sm text-text-grey">
-            Bookings organizers have made against your approved listings — track fulfilment status here.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-2xl font-bold text-navy">Assigned Bookings</h2>
+            <p className="mt-1 font-body text-sm text-text-grey">
+              Bookings organizers have made against your approved listings — track fulfilment status here.
+            </p>
+          </div>
+          {hasAnyBookings && (
+            <p className="font-body text-sm text-navy">
+              <span className="font-heading text-lg font-bold">
+                {bookings.length} booking{bookings.length === 1 ? "" : "s"}
+              </span>{" "}
+              <span className="text-text-grey">· ₹{totalAgreedValue.toLocaleString("en-IN")} total agreed value</span>
+            </p>
+          )}
         </div>
 
         <StatusUpdateBanner message={successMessage} onDismiss={() => setSuccessMessage(null)} />
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            { label: "Total Bookings", value: counts.total },
-            { label: "Upcoming", value: counts.upcoming },
-            { label: "In Progress", value: counts.inProgress },
-            { label: "Completed", value: counts.completed },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-2xl border border-navy/10 bg-white p-6">
-              <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">{stat.label}</p>
-              <p className="mt-2 font-heading text-2xl font-bold text-navy">{stat.value}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-4 rounded-2xl border border-navy/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORY_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCategory(tab.id)}
-                className={`rounded-full px-3.5 py-2 font-body text-sm font-medium transition-colors ${
-                  category === tab.id ? "bg-navy text-white" : "text-navy/70 hover:bg-navy/5"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as BookingFilterStatus)}
-              className="rounded-xl border border-navy/10 bg-white px-3 py-2.5 font-body text-sm text-navy focus:border-navy/30 focus:outline-none"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
+        <div className="flex flex-col gap-4 rounded-2xl border border-navy/10 bg-white p-4" style={{ boxShadow: "var(--tc-shadow-card)" }}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <FilterPillGroup
+              value={category}
+              onChange={setCategory}
+              options={CATEGORY_TABS.map((tab) => ({ ...tab, count: categoryCounts[tab.id] }))}
+            />
             <div className="relative">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-navy/40" />
               <input
@@ -182,6 +171,17 @@ export function BookingsContent() {
                 className="w-full min-w-[220px] rounded-xl border border-navy/10 bg-white py-2.5 pl-8 pr-3 font-body text-sm text-navy focus:border-navy/30 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div className="border-t border-navy/10 pt-3">
+            <FilterPillGroup
+              value={status}
+              onChange={setStatus}
+              options={STATUS_OPTIONS.map((opt) => ({
+                ...opt,
+                count: opt.id === "all" ? categoryFiltered.length : statusCounts[opt.id],
+              }))}
+            />
           </div>
         </div>
 

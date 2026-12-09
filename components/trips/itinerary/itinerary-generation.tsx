@@ -6,7 +6,7 @@ import { motion, useReducedMotion, AnimatePresence } from "motion/react";
 import { Check, Compass, Sparkles } from "lucide-react";
 import { useTripContext } from "@/lib/use-trip-context";
 import { getItineraryDraft, getServicesDraft, saveItineraryDraft } from "@/lib/listing-draft";
-import { generateItinerary } from "@/lib/itinerary";
+import { buildRoadLegsForItinerary, generateItinerary } from "@/lib/itinerary";
 
 type StageStatus = "pending" | "active" | "done";
 
@@ -50,6 +50,7 @@ export function ItineraryGeneration({ template }: { template?: string }) {
 
     let cancelled = false;
     let generated: ReturnType<typeof generateItinerary> | null = null;
+    const roadLegsController = new AbortController();
 
     async function run() {
       for (let i = 0; i < stages.length; i++) {
@@ -60,12 +61,24 @@ export function ItineraryGeneration({ template }: { template?: string }) {
         await new Promise((r) => setTimeout(r, shouldReduce ? 0 : 280));
         if (stages[i].id === "timeline") {
           const services = getServicesDraft();
+          // Same OSRM-backed lib/routing.ts call the Destinations & Route
+          // page already uses — reused here so the generated itinerary's
+          // travel blocks agree with that page's figures instead of
+          // falling back to the straight-line estimate.
+          const roadLegs = await buildRoadLegsForItinerary(
+            trip.startLocationLat,
+            trip.startLocationLng,
+            trip.stops,
+            roadLegsController.signal
+          );
+          if (cancelled) return;
           generated = generateItinerary({
             stops: trip.stops,
             startDate: trip.startDate,
             startLocationId: trip.startLocationId,
             startLocationName: trip.startLocationName,
             services,
+            roadLegs,
           });
         }
       }
@@ -75,11 +88,23 @@ export function ItineraryGeneration({ template }: { template?: string }) {
       setDone(true);
     }
 
-    run();
+    run().catch((err) => {
+      if ((err as Error)?.name !== "AbortError") throw err;
+    });
     return () => {
       cancelled = true;
+      roadLegsController.abort();
     };
-  }, [trip.ready, trip.stops, trip.startDate, trip.startLocationId, trip.startLocationName, shouldReduce]);
+  }, [
+    trip.ready,
+    trip.stops,
+    trip.startDate,
+    trip.startLocationId,
+    trip.startLocationName,
+    trip.startLocationLat,
+    trip.startLocationLng,
+    shouldReduce,
+  ]);
 
   const stageLabels = [
     "Validating destinations",

@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { Briefcase, Phone, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { FormSection, FormFieldFull } from "@/components/operator/add-listing/form-section";
+import { FormFieldFull } from "@/components/operator/add-listing/form-section";
+import { ProfileSection } from "@/components/shared/profile-section";
 import { useLeaveGuard } from "@/components/operator/add-listing/use-leave-guard";
 import { BUSINESS_TYPE_OPTIONS, BusinessType, OperatorBusinessInfo } from "@/lib/operator-onboarding";
 
@@ -103,87 +105,87 @@ export function ProfileEditForm({ initial, onSave, onCancel }: ProfileEditFormPr
     // type="email"/type="url" constraint validation intercepts submission
     // before this form's own inline errors ever run.
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-      <FormSection title="Business Information">
-        <Input label="Registered Business Name *" value={info.businessName} onChange={(e) => update("businessName", e.target.value)} error={errors.businessName} />
-        <Input label="Business Email *" type="email" value={info.businessEmail} onChange={(e) => update("businessEmail", e.target.value)} error={errors.businessEmail} />
-        <Input
-          label="Business Phone *"
-          type="tel"
-          inputMode="numeric"
-          value={info.businessPhone}
-          onChange={(e) => update("businessPhone", digitsOnly(e.target.value).slice(0, 10))}
-          error={errors.businessPhone}
-          hint="10-digit mobile number, no country code."
-        />
-        <Input label="PIN Code *" inputMode="numeric" value={info.pinCode} onChange={(e) => update("pinCode", digitsOnly(e.target.value).slice(0, 6))} error={errors.pinCode} />
-        <FormFieldFull>
-          <Input label="Address *" value={info.address} onChange={(e) => update("address", e.target.value)} error={errors.address} />
-        </FormFieldFull>
-        <Input label="City *" value={info.city} onChange={(e) => update("city", e.target.value)} error={errors.city} />
-        <Input label="State *" value={info.state} onChange={(e) => update("state", e.target.value)} error={errors.state} />
-        <Input
-          label="Year of Establishment"
-          inputMode="numeric"
-          placeholder="2015"
-          value={info.yearOfEstablishment ?? ""}
-          onChange={(e) => update("yearOfEstablishment", digitsOnly(e.target.value).slice(0, 4))}
-          error={errors.yearOfEstablishment}
-        />
-        <Input
-          label="Website URL"
-          type="url"
-          placeholder="https://yourbusiness.com"
-          value={info.websiteUrl ?? ""}
-          onChange={(e) => update("websiteUrl", e.target.value)}
-          error={errors.websiteUrl}
-        />
-        <FormFieldFull>
-          <Textarea
-            label="Business Description"
-            placeholder="A short description organizers will see — what you offer, your experience, and anything that sets you apart."
-            value={info.businessDescription ?? ""}
-            onChange={(e) => update("businessDescription", e.target.value)}
+      <ProfileSection title="Business Information" icon={<Briefcase size={15} />} variant="operator">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input label="Registered Business Name *" value={info.businessName} onChange={(e) => update("businessName", e.target.value)} error={errors.businessName} />
+          <Input label="Business Email *" type="email" value={info.businessEmail} onChange={(e) => update("businessEmail", e.target.value)} error={errors.businessEmail} />
+          <Input
+            label="Business Phone *"
+            type="tel"
+            inputMode="numeric"
+            value={info.businessPhone}
+            onChange={(e) => update("businessPhone", digitsOnly(e.target.value).slice(0, 10))}
+            error={errors.businessPhone}
+            hint="10-digit mobile number, no country code."
           />
-        </FormFieldFull>
-      </FormSection>
+          <Input label="PIN Code *" inputMode="numeric" value={info.pinCode} onChange={(e) => update("pinCode", digitsOnly(e.target.value).slice(0, 6))} error={errors.pinCode} />
+          <FormFieldFull>
+            <Input label="Address *" value={info.address} onChange={(e) => update("address", e.target.value)} error={errors.address} />
+          </FormFieldFull>
+          <Input label="City *" value={info.city} onChange={(e) => update("city", e.target.value)} error={errors.city} />
+          <Input label="State *" value={info.state} onChange={(e) => update("state", e.target.value)} error={errors.state} />
+          <Input
+            label="Year of Establishment"
+            inputMode="numeric"
+            placeholder="2015"
+            value={info.yearOfEstablishment ?? ""}
+            onChange={(e) => update("yearOfEstablishment", digitsOnly(e.target.value).slice(0, 4))}
+            error={errors.yearOfEstablishment}
+          />
+          <Input
+            label="Website URL"
+            type="url"
+            placeholder="https://yourbusiness.com"
+            value={info.websiteUrl ?? ""}
+            onChange={(e) => update("websiteUrl", e.target.value)}
+            error={errors.websiteUrl}
+          />
+          <FormFieldFull>
+            <Textarea
+              label="Business Description"
+              placeholder="A short description organizers will see — what you offer, your experience, and anything that sets you apart."
+              value={info.businessDescription ?? ""}
+              onChange={(e) => update("businessDescription", e.target.value)}
+            />
+          </FormFieldFull>
+        </div>
+      </ProfileSection>
 
-      <FormSection title="Business Categories" description="Select every category your business operates under.">
-        <FormFieldFull>
-          <div className="flex flex-wrap gap-2">
-            {BUSINESS_TYPE_OPTIONS.map((option) => {
-              const active = info.businessTypes.includes(option.id);
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleBusinessType(option.id)}
-                  className={`rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors ${
-                    active ? "border-orange bg-orange/10 text-orange" : "border-navy/15 text-navy/70 hover:bg-navy/5"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          {errors.businessTypes && <p role="alert" className="mt-1.5 font-body text-xs text-destructive">{errors.businessTypes}</p>}
-        </FormFieldFull>
-      </FormSection>
+      <ProfileSection title="Business Categories" description="Select every category your business operates under." icon={<Tag size={15} />} variant="operator">
+        <div className="flex flex-wrap gap-2">
+          {BUSINESS_TYPE_OPTIONS.map((option) => {
+            const active = info.businessTypes.includes(option.id);
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleBusinessType(option.id)}
+                className={`rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors ${
+                  active ? "border-orange bg-orange/10 text-orange" : "border-navy/15 text-navy/70 hover:bg-navy/5"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        {errors.businessTypes && <p role="alert" className="mt-1.5 font-body text-xs text-destructive">{errors.businessTypes}</p>}
+      </ProfileSection>
 
-      <FormSection
+      <ProfileSection
         title="Contact Information"
         description="Phone, email, and address are set in Business Information above — add who organizers and admins should reach out to by name."
+        icon={<Phone size={15} />}
+        variant="operator"
       >
-        <FormFieldFull>
-          <Input
-            label="Primary Contact Person"
-            placeholder="Optional"
-            value={info.contactPersonName ?? ""}
-            onChange={(e) => update("contactPersonName", e.target.value)}
-          />
-        </FormFieldFull>
-      </FormSection>
+        <Input
+          label="Primary Contact Person"
+          placeholder="Optional"
+          value={info.contactPersonName ?? ""}
+          onChange={(e) => update("contactPersonName", e.target.value)}
+        />
+      </ProfileSection>
 
       <div className="flex gap-3">
         <button

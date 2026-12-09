@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -94,13 +94,18 @@ export function ReportIncidentDialog({ assignmentId, tripTitle, onClose, onSubmi
     <div role="dialog" aria-modal="true" aria-label="Report an incident" className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/40 px-4">
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-heading text-lg font-semibold text-navy">Report Incident</h2>
+          <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-navy">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange/10 text-orange">
+              <AlertTriangle size={16} />
+            </span>
+            Report Incident
+          </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-grey hover:bg-navy/5 hover:text-navy">
             <X size={16} />
           </button>
         </div>
 
-        <div className="mt-3 rounded-xl bg-navy/[0.03] px-3.5 py-2.5">
+        <div className="mt-4 rounded-xl bg-navy/[0.03] px-3.5 py-2.5">
           <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Associated Trip</p>
           <p className="mt-0.5 font-body text-sm text-navy">{tripTitle}</p>
         </div>

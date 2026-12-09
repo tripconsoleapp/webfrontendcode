@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { ItineraryDraft, getBackendTripId, getItineraryDraft, getReviewReturnHref, getServicesDraft, saveItineraryDraft } from "@/lib/listing-draft";
-import { itineraryHasBlockingErrors, itineraryTotalCost } from "@/lib/itinerary";
+import { isItineraryOrderStale, itineraryHasBlockingErrors, itineraryTotalCost } from "@/lib/itinerary";
 import { ItineraryContextHeader, TravelerSummary } from "./itinerary-context-header";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -52,8 +52,11 @@ export function ItineraryReview({ template }: { template?: string }) {
   const vehicleCost = services.vehicle.configured ? services.vehicle.vehicles.reduce((sum, v) => sum + v.price, 0) : 0;
   const itineraryCost = itineraryTotalCost(itinerary);
 
+  const orderStale = isItineraryOrderStale(itinerary, trip.stops.map((s) => s.id));
+
   const coverage = [
     { label: "All destinations covered", pass: destinationCount === trip.stops.length },
+    { label: "Itinerary matches current destination order", pass: !orderStale },
     { label: "Transport scheduled", pass: transportScheduled },
     { label: "Activities scheduled", pass: activitiesConfigured },
     { label: "Meals accounted for", pass: mealsAccounted },
@@ -128,6 +131,23 @@ export function ItineraryReview({ template }: { template?: string }) {
           {itinerary.days.length} days &middot; {destinationCount} destinations &middot; <TravelerSummary />
         </p>
       </div>
+
+      {orderStale && (
+        <div className="flex items-start gap-2 rounded-2xl border border-orange/30 bg-orange/5 p-5">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-orange" />
+          <p className="font-body text-sm text-navy">
+            This itinerary no longer matches the current destination order.{" "}
+            <button
+              type="button"
+              onClick={() => router.push(`/trips/create/itinerary/overview${templateQuery}`)}
+              className="font-semibold text-orange underline underline-offset-2"
+            >
+              Go to Overview to regenerate it
+            </button>{" "}
+            before saving.
+          </p>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-navy/10 bg-white p-5">
         <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Coverage</p>

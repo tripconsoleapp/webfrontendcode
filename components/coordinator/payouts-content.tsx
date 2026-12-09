@@ -18,6 +18,7 @@ import {
   confirmPayout,
   formatINR,
 } from "@/lib/coordinator-payouts-mock";
+import { NextPendingPayoutCard } from "@/components/coordinator/payouts/next-pending-payout-card";
 import { PayoutsList } from "@/components/coordinator/payouts/payouts-list";
 import { AdminSimulationPanel } from "@/components/coordinator/payouts/admin-simulation-panel";
 
@@ -42,6 +43,12 @@ const FILTERS: { value: FilterValue; label: string }[] = [
  * This page is READ-ONLY for the Coordinator (Task 7) — the only mutator
  * it ever calls is `confirmPayout`, and only from within
  * AdminSimulationPanel, which only renders behind `?adminSim=1`.
+ *
+ * Phase 5 (Field Ops redesign): replaces the 4-metric-card row with a
+ * financial-ledger layout — the next pending payout is highlighted at the
+ * top, Paid/Pending totals sit as two small chips, and the history below
+ * is an expandable ledger. No calculation, idempotency guard, or
+ * sessionStorage shape changed — only how the same numbers are presented.
  */
 export function PayoutsContent() {
   const { state, loaded } = useCoordinatorOnboardingState();
@@ -100,13 +107,20 @@ export function PayoutsContent() {
 
   return (
     <CoordinatorShell title="Payouts" coordinatorName={state.personal.fullName}>
-      <div className="flex flex-col gap-8 pb-10">
-        <div>
-          <h2 className="font-heading text-2xl font-bold text-navy">Payouts</h2>
-          <p className="mt-1 font-body text-sm text-text-grey">
-            One payout is generated automatically for every trip you complete, calculated at a fixed demo rate of{" "}
-            {formatINR(DEMO_DAILY_RATE_INR)} per day.
-          </p>
+      <div className="flex flex-col gap-6 pb-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-2xl font-bold text-navy">Payouts</h2>
+            <p className="mt-1 font-body text-sm text-text-grey">
+              One payout is generated automatically for every trip you complete, at a fixed demo rate of {formatINR(DEMO_DAILY_RATE_INR)} per day.
+            </p>
+          </div>
+          {payouts.length > 0 && (
+            <p className="font-body text-sm text-navy">
+              <span className="font-heading text-lg font-bold">{formatINR(summary.totalEarnings)}</span>{" "}
+              <span className="text-text-grey">total across {summary.completedTripsWithPayouts} trip{summary.completedTripsWithPayouts === 1 ? "" : "s"}</span>
+            </p>
+          )}
         </div>
 
         <div className="flex items-start gap-2 rounded-xl border border-navy/10 bg-navy/[0.03] px-4 py-3">
@@ -117,55 +131,49 @@ export function PayoutsContent() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            { label: "Total Earnings", value: formatINR(summary.totalEarnings) },
-            { label: "Pending Confirmation", value: formatINR(summary.pendingAmount) },
-            { label: "Paid Amount", value: formatINR(summary.paidAmount) },
-            { label: "Completed Trips Paid Out", value: String(summary.completedTripsWithPayouts) },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-2xl border border-navy/10 bg-white p-6">
-              <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">{stat.label}</p>
-              <p className="mt-2 font-heading text-2xl font-bold text-navy">{stat.value}</p>
-            </div>
-          ))}
-        </div>
+        <NextPendingPayoutCard payouts={payouts} />
 
-        <div className="flex flex-wrap gap-2">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => setFilter(f.value)}
-              aria-pressed={filter === f.value}
-              className={`rounded-full px-4 py-2 font-body text-sm font-medium transition-colors ${
-                filter === f.value ? "bg-navy text-white" : "border border-navy/15 text-navy hover:bg-navy/5"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        {payouts.length > 0 && (
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-orange/20 bg-orange/[0.03] p-4">
+              <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Pending Confirmation</p>
+              <p className="mt-1 font-heading text-xl font-bold text-orange">{formatINR(summary.pendingAmount)}</p>
+            </div>
+            <div className="rounded-2xl border border-mint/40 bg-mint/10 p-4">
+              <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Paid</p>
+              <p className="mt-1 font-heading text-xl font-bold text-navy">{formatINR(summary.paidAmount)}</p>
+            </div>
+          </div>
+        )}
+
+        {payouts.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setFilter(f.value)}
+                aria-pressed={filter === f.value}
+                className={`rounded-full px-4 py-2 font-body text-sm font-medium transition-colors ${
+                  filter === f.value ? "bg-orange text-white" : "border border-navy/15 text-navy hover:bg-navy/5"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {sorted.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-navy/10 bg-white px-6 py-16 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-navy/5 text-navy">
-              <Wallet size={24} />
-            </span>
-            <h3 className="font-heading text-lg font-semibold text-navy">
-              {filter === "all" ? "No payouts yet" : `No ${FILTERS.find((f) => f.value === filter)?.label} payouts`}
-            </h3>
-            <p className="max-w-sm font-body text-sm text-text-grey">
-              {filter === "all"
-                ? "Complete a trip from My Trips and its payout will be generated automatically."
-                : "Try a different filter to see other payout records."}
-            </p>
-            {filter === "all" && (
-              <Link href="/coordinator/trips" className={buttonVariants({ variant: "accent", className: "mt-1" })}>
-                Go to My Trips
-              </Link>
-            )}
-          </div>
+          payouts.length > 0 && (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-navy/10 bg-white px-6 py-16 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-navy/5 text-navy">
+                <Wallet size={24} />
+              </span>
+              <h3 className="font-heading text-lg font-semibold text-navy">No {FILTERS.find((f) => f.value === filter)?.label} payouts</h3>
+              <p className="max-w-sm font-body text-sm text-text-grey">Try a different filter to see other payout records.</p>
+            </div>
+          )
         ) : (
           <PayoutsList payouts={sorted} />
         )}

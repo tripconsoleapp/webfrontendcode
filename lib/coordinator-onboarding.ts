@@ -254,3 +254,18 @@ export function setCoordinatorVerificationLevel(level: CoordinatorVerificationSt
   saveCoordinatorOnboarding(next);
   return next;
 }
+
+/** Phase 4 (Field Ops redesign) shared `VerificationLadder` step list —
+ *  one source of truth so the Verification page's ladder and the
+ *  Dashboard's verification summary can never show the tier progression
+ *  differently. Order matches `CoordinatorVerificationStatus`. */
+export const COORDINATOR_LADDER_STEPS = [
+  { key: "unverified", label: "Unverified", description: "Cannot accept assignments yet" },
+  { key: "basic_verified", label: "Basic Verified", description: "Eligible for ordinary assignments" },
+  { key: "fully_verified", label: "Fully Verified", description: "Eligible for school-trip assignments" },
+];
+export const COORDINATOR_LADDER_INDEX: Record<CoordinatorVerificationStatus, number> = {
+  unverified: 0,
+  basic_verified: 1,
+  fully_verified: 2,
+};

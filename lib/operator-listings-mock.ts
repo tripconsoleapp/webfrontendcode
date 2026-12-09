@@ -416,3 +416,28 @@ export function isListingEligibleForVisibility(
 ): boolean {
   return getListingVisibilityEligibility(listing, formalLevel) === "eligible";
 }
+
+function formatInr(amount: number) {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+/** The one headline price to show for a listing — whichever field this
+ *  category's `details` actually has, read loosely rather than with a
+ *  per-category renderer. Shared by the detail dialog and the Phase 2
+ *  listing card so the same listing never shows two different prices in
+ *  two places. Returns null when the listing has no `details` (every
+ *  Phase 3 seed row) or the category-appropriate price field is absent. */
+export function getListingPrimaryPrice(listing: Pick<OperatorListing, "category" | "details">): string | null {
+  const details = listing.details as Record<string, unknown> | undefined;
+  if (!details) return null;
+  if (listing.category === "vehicle_provider" && typeof details.perDayPrice === "number") {
+    return `${formatInr(details.perDayPrice)} / day`;
+  }
+  if (listing.category === "hotel" && typeof details.pricePerRoomPerNight === "number") {
+    return `${formatInr(details.pricePerRoomPerNight)} / room / night`;
+  }
+  if (listing.category === "restaurant" && typeof details.pricePerPerson === "number") {
+    return `${formatInr(details.pricePerPerson)} / person`;
+  }
+  return null;
+}

@@ -129,7 +129,7 @@ export function TripsContent() {
             <p className="max-w-sm font-body text-xs text-text-grey">{emptyDescription}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((trip) => (
               <TripCard
                 key={trip.id}

@@ -273,6 +273,17 @@ export function getFormalVerificationLevel(state: OperatorOnboardingState): Oper
   return state.formalVerificationLevel ?? "unverified";
 }
 
+/** The Phase 3 shared `VerificationLadder` step list for the Operator's
+ *  formal tier — one source of truth so the Verification page's ladder and
+ *  the Profile page's verification summary can never show the tier
+ *  progression differently. Order matches `OperatorFormalVerificationLevel`. */
+export const OPERATOR_LADDER_STEPS = [
+  { key: "unverified", label: "Unverified", description: "Listings hidden from organizers" },
+  { key: "verified", label: "Verified", description: "Listings visible to organizers" },
+  { key: "trusted", label: "Trusted", description: "Featured for school & institutional trips" },
+];
+export const OPERATOR_LADDER_INDEX: Record<OperatorFormalVerificationLevel, number> = { unverified: 0, verified: 1, trusted: 2 };
+
 /** The ONLY function that writes `formalVerificationLevel` — called
  *  exclusively from the Verification page's isolated, clearly-labeled
  *  "Simulate Admin Review" controls (never from the Operator's own

@@ -6,10 +6,13 @@ export const TRIP_STATUS_LABEL: Record<TripExecutionStatus, string> = {
   completed: "Completed",
 };
 
+/** Phase 4 (Field Ops redesign): Upcoming = navy, Ongoing = orange,
+ *  Completed = mint — the explicit status-color mapping the redesign
+ *  brief calls for, replacing the earlier navy/orange/mint arrangement. */
 const TRIP_STATUS_BADGE_CLASS: Record<TripExecutionStatus, string> = {
-  upcoming: "bg-mint/40 text-navy",
+  upcoming: "bg-navy/10 text-navy",
   ongoing: "bg-orange/15 text-orange",
-  completed: "bg-navy/10 text-navy",
+  completed: "bg-mint/40 text-navy",
 };
 
 export function TripStatusBadge({ status }: { status: TripExecutionStatus }) {

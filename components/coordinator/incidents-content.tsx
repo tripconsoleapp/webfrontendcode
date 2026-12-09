@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, UserCog } from "lucide-react";
+import { AlertTriangle, CheckCircle2, UserCog } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { CoordinatorShell } from "@/components/layout/coordinator/coordinator-shell";
 import { useCoordinatorOnboardingState } from "@/lib/use-coordinator-onboarding-state";
 import { IncidentRecord, getIncidents, getIncidentCounts, simulateIncidentStatusChange } from "@/lib/coordinator-incidents-mock";
 import { IncidentListItem } from "@/components/coordinator/incidents/incident-list-item";
 import { AdminSimulationPanel } from "@/components/coordinator/incidents/admin-simulation-panel";
+import { CollapsibleSection } from "@/components/coordinator/collapsible-section";
 
 /**
  * /coordinator/incidents — Phase 14's cross-trip Incident History (Task
@@ -18,6 +19,13 @@ import { AdminSimulationPanel } from "@/components/coordinator/incidents/admin-s
  * here can create, edit, or delete a record — the only way a Coordinator
  * adds one is the Report Incident form inside an Ongoing trip's detail
  * dialog (components/coordinator/trips/trip-detail-dialog.tsx).
+ *
+ * Phase 5 (Field Ops redesign): replaces the 4-metric-card row with a
+ * severity/urgency-oriented layout — open incidents (submitted or under
+ * review) stay front and center with an orange accent; resolved ones move
+ * into a collapsed archive so the page reads "what still needs attention"
+ * first. Every count and record still comes from the same
+ * lib/coordinator-incidents-mock.ts calls as before this phase.
  */
 export function IncidentsContent() {
   const { state, loaded } = useCoordinatorOnboardingState();
@@ -70,30 +78,25 @@ export function IncidentsContent() {
 
   const counts = getIncidentCounts(incidents);
   const sorted = [...incidents].sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+  const open = sorted.filter((i) => i.status === "submitted" || i.status === "under_review");
+  const resolved = sorted.filter((i) => i.status === "resolved");
 
   return (
     <CoordinatorShell title="Incidents" coordinatorName={state.personal.fullName}>
-      <div className="flex flex-col gap-8 pb-10">
-        <div>
-          <h2 className="font-heading text-2xl font-bold text-navy">Incident History</h2>
-          <p className="mt-1 font-body text-sm text-text-grey">
-            Reports you&rsquo;ve submitted during Ongoing trips for this demo session. Reports cannot be edited or deleted
-            once submitted.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            { label: "Total Reported", value: counts.total },
-            { label: "Submitted", value: counts.submitted },
-            { label: "Under Review", value: counts.underReview },
-            { label: "Resolved", value: counts.resolved },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-2xl border border-navy/10 bg-white p-6">
-              <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">{stat.label}</p>
-              <p className="mt-2 font-heading text-2xl font-bold text-navy">{stat.value}</p>
-            </div>
-          ))}
+      <div className="flex flex-col gap-6 pb-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-2xl font-bold text-navy">Incident History</h2>
+            <p className="mt-1 font-body text-sm text-text-grey">
+              Reports you&rsquo;ve submitted during Ongoing trips for this demo session. Reports cannot be edited or deleted
+              once submitted.
+            </p>
+          </div>
+          {counts.total > 0 && (
+            <p className="font-body text-sm text-navy">
+              <span className="font-heading text-lg font-bold">{counts.total}</span> <span className="text-text-grey">total reported</span>
+            </p>
+          )}
         </div>
 
         {sorted.length === 0 ? (
@@ -110,11 +113,36 @@ export function IncidentsContent() {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
-            {sorted.map((incident) => (
-              <IncidentListItem key={incident.id} incident={incident} />
-            ))}
-          </div>
+          <>
+            <div>
+              <h3 className="mb-3 flex items-center gap-2 font-heading text-base font-semibold text-navy">
+                <AlertTriangle size={17} className="text-orange" />
+                Open Incidents <span className="font-body text-sm font-normal text-text-grey">({open.length})</span>
+              </h3>
+              {open.length === 0 ? (
+                <div className="flex items-center gap-2.5 rounded-2xl border border-mint/50 bg-mint/15 px-5 py-4">
+                  <CheckCircle2 size={18} className="shrink-0 text-navy" />
+                  <p className="font-body text-sm text-navy">Nothing open right now — every reported incident has been resolved.</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {open.map((incident) => (
+                    <IncidentListItem key={incident.id} incident={incident} />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {resolved.length > 0 && (
+              <CollapsibleSection title={`Resolved Incidents (${resolved.length})`} icon={<CheckCircle2 size={16} className="text-navy/50" />}>
+                <div className="flex flex-col gap-3">
+                  {resolved.map((incident) => (
+                    <IncidentListItem key={incident.id} incident={incident} />
+                  ))}
+                </div>
+              </CollapsibleSection>
+            )}
+          </>
         )}
 
         {adminSimEnabled && <AdminSimulationPanel incidents={incidents} onAdvance={handleAdvance} />}

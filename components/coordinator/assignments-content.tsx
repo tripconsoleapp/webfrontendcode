@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Search, UserCog } from "lucide-react";
+import { AlertTriangle, ClipboardList, Search, UserCog, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { CoordinatorShell } from "@/components/layout/coordinator/coordinator-shell";
 import { useCoordinatorOnboardingState } from "@/lib/use-coordinator-onboarding-state";
@@ -150,6 +150,18 @@ export function AssignmentsContent() {
 
         <StatusUpdateBanner message={successMessage} onDismiss={() => setSuccessMessage(null)} />
 
+        {acceptError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/20 bg-destructive-soft px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle size={18} className="shrink-0 text-destructive" />
+              <p className="font-body text-sm font-medium text-destructive">{acceptError}</p>
+            </div>
+            <button type="button" onClick={() => setAcceptError(null)} aria-label="Dismiss" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-destructive/60 hover:bg-destructive/10 hover:text-destructive">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 rounded-2xl border border-navy/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
             {TYPE_TABS.map((tab) => (
@@ -158,7 +170,7 @@ export function AssignmentsContent() {
                 type="button"
                 onClick={() => setTypeFilter(tab.id)}
                 className={`rounded-full px-3.5 py-2 font-body text-sm font-medium transition-colors ${
-                  typeFilter === tab.id ? "bg-navy text-white" : "text-navy/70 hover:bg-navy/5"
+                  typeFilter === tab.id ? "bg-orange text-white" : "text-navy/70 hover:bg-navy/5"
                 }`}
               >
                 {tab.label}
@@ -216,6 +228,8 @@ export function AssignmentsContent() {
                   setViewingAssignment(a);
                   setAcceptError(null);
                 }}
+                onAccept={handleAccept}
+                onDecline={handleDecline}
               />
             ))}
           </div>

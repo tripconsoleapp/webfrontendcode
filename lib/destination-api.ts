@@ -56,8 +56,20 @@ function toCreateDestinationDto(stop: DestinationStop) {
   };
 }
 
+/** Unlike create, an update can be downgrading an existing overnight stop to
+ *  a day visit — omitting the field here (like create does) would leave the
+ *  backend's previously-stored value in place. `stayDurationHours` is
+ *  documented as `number | null` on the backend row (see
+ *  BackendDestination), so explicitly sending `null` to clear it is a valid
+ *  value under the existing contract, not an invented one — it's distinct
+ *  from sending `0`, which would still fail the backend's `@Min(1)`. */
 function toUpdateDestinationDto(stop: DestinationStop) {
-  return toCreateDestinationDto(stop);
+  return {
+    locationName: stop.name,
+    lat: stop.lat,
+    lng: stop.lng,
+    stayDurationHours: stop.nights > 0 ? stop.nights * 24 : null,
+  };
 }
 
 export function backendDestinationToStop(row: BackendDestination): DestinationStop {

@@ -327,3 +327,67 @@ h6 {
     animation: none;
   }
 }
+
+/* ============================================================
+   PHASE 1 — SHARED DESIGN FOUNDATION (Operator & Field Coordinator
+   portal redesign). New tokens only — nothing above this line is
+   modified. Namespaced `--tc-*` so none of this can collide with
+   Tailwind v4's own reserved theme keys (--shadow-*, --spacing,
+   --breakpoint-*, etc.) or silently change an existing component's
+   look through a utility class it already uses (several components
+   use Tailwind's default shadow-sm/md/lg, which stay untouched).
+
+   Two portal identities share these primitives but use them
+   differently: Operator ("Business Console") is navy-dominant and
+   dense; Field Coordinator ("Field Ops") is orange/mint-led and
+   spacious. See the Operator & Field Coordinator Portal Redesign
+   Plan for the full rationale.
+   ============================================================ */
+:root {
+  /* Density scale — the spacing RHYTHM a component reaches for, not a
+     replacement for Tailwind's own spacing scale. */
+  --tc-density-tight: 0.75rem; /* Operator: dense, compare-many-at-once */
+  --tc-density-loose: 1.5rem; /* Field Coordinator: spacious, act-on-one */
+
+  /* Shadows — subtle only, never decorative. Distinct names from
+     Tailwind's shadow-sm/md/lg so existing usages of those utilities
+     elsewhere in the app are completely unaffected. */
+  --tc-shadow-card: 0 1px 3px rgba(45, 62, 80, 0.08);
+  --tc-shadow-card-hover: 0 6px 16px rgba(45, 62, 80, 0.12);
+  --tc-shadow-raised: 0 10px 28px rgba(45, 62, 80, 0.14);
+
+  /* Borders & separators */
+  --tc-border-hairline: color-mix(in srgb, var(--color-navy) 10%, transparent);
+  --tc-border-strong: color-mix(in srgb, var(--color-navy) 20%, transparent);
+
+  /* Surface backgrounds */
+  --tc-surface-sunken: color-mix(in srgb, var(--color-navy) 3%, white);
+  --tc-surface-raised: var(--color-white);
+
+  /* Interactive states — one consistent opacity-step system instead of
+     each new component inventing its own hover/active treatment. */
+  --tc-state-hover: 0.92;
+  --tc-state-active: 0.85;
+  --tc-state-disabled: 0.5;
+
+  /* Portal identity — Operator ("Business Console"): navy-dominant, dense */
+  --tc-operator-primary: var(--color-navy);
+  --tc-operator-accent: var(--color-orange);
+  --tc-operator-support: var(--color-mint);
+  --tc-operator-gap: var(--tc-density-tight);
+
+  /* Portal identity — Field Coordinator ("Field Ops"): orange/mint-led, spacious */
+  --tc-field-primary: var(--color-orange);
+  --tc-field-support: var(--color-mint);
+  --tc-field-structure: var(--color-navy);
+  --tc-field-gap: var(--tc-density-loose);
+}
+
+/* Responsive breakpoints — Tailwind's defaults (sm 640 / md 768 / lg 1024
+   / xl 1280 / 2xl 1536) are kept exactly as-is and are NOT overridden
+   here. This records the convention Phase 1+ components follow:
+     - Operator surfaces: 1 col below sm, 2 col from sm, 3 col from lg.
+     - Field Coordinator surfaces: 1 col below md, 2 col from md, 3 col
+       from xl — Field Coordinator cards stay full-width longer, since
+       they're read one-handed, in the field, more often than Operator's
+       desk-bound grids. */

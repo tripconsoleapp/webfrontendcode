@@ -11,6 +11,7 @@ import { getKeralaLocation, distanceBetween, driveHoursBetween } from "./kerala-
 import { computeStayDates } from "./hotel-stays";
 import { MEAL_LABELS } from "./meal-plan";
 import { MEAL_WINDOWS } from "./activity-plan";
+import { getRoadRoute, LatLng, RouteLeg } from "./routing";
 
 // ---------------------------------------------------------------------
 // Time helpers — all times are "HH:MM" 24h strings for one calendar date.
@@ -28,10 +29,28 @@ function fromMinutes(total: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function addDaysIso(iso: string, days: number) {
-  const d = new Date(iso);
+// Parses in explicit LOCAL midnight (never UTC) and formats back from local
+// date fields, so calendar-day arithmetic never round-trips through UTC —
+// the previous new Date(iso)/toISOString() round-trip could stop advancing
+// the date entirely when `iso` landed on a DST spring-forward day in a
+// negative-UTC-offset timezone (e.g. America/Los_Angeles, America/New_York).
+// Anything that isn't a genuine YYYY-MM-DD calendar date, or a non-integer
+// `days`, is returned unchanged rather than thrown or replaced.
+function addDaysIso(iso: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match || !Number.isInteger(days)) return iso;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return iso;
+  }
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
 }
 
 export function generateBlockId() {
@@ -196,10 +215,76 @@ export interface GenerationInput {
   startLocationId: string;
   startLocationName: string;
   services: ServicesDraft;
+  /** Optional and additive — real road legs for [start, ...stops], in
+   *  order, from lib/routing.ts's getRoadRoute (the same OSRM-backed
+   *  function and figures the Destinations & Route page itself uses). When
+   *  supplied, a transition day's travel block reuses this instead of the
+   *  straight-line KERALA_LOCATIONS estimate, and no longer requires both
+   *  leg endpoints to be one of that fixed catalog's 6 entries. Omitted —
+   *  the only case for a draft saved before stops carried lat/lng — falls
+   *  back to the previous catalog-only behavior unchanged. See
+   *  buildRoadLegsForItinerary below for how callers build this. */
+  roadLegs?: RouteLeg[];
+}
+
+/** Fetches the real road legs for a trip's start→stops sequence, for
+ *  generateItinerary's optional `roadLegs` input — the same
+ *  lib/routing.ts getRoadRoute call the Destinations & Route page already
+ *  uses (lib/use-road-route.ts), just invoked once up front here instead
+ *  of from a React effect. Returns undefined (never a partial/misaligned
+ *  array) whenever the start or any stop is missing a real lat/lng, so
+ *  generateItinerary's caller can cleanly fall back to the legacy
+ *  catalog-based estimate for that case. */
+export async function buildRoadLegsForItinerary(
+  startLat: number | undefined,
+  startLng: number | undefined,
+  stops: DestinationStopSummary[],
+  signal?: AbortSignal
+): Promise<RouteLeg[] | undefined> {
+  if (!Number.isFinite(startLat) || !Number.isFinite(startLng)) return undefined;
+  if (stops.some((s) => !Number.isFinite(s.lat) || !Number.isFinite(s.lng))) return undefined;
+  if (stops.length === 0) return undefined;
+
+  const points: LatLng[] = [
+    { lat: startLat as number, lng: startLng as number },
+    ...stops.map((s) => ({ lat: s.lat as number, lng: s.lng as number })),
+  ];
+
+  try {
+    return await getRoadRoute(points, signal);
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    return undefined;
+  }
+}
+
+/** The destination order an itinerary was actually generated for, recovered
+ *  from the days themselves (first-appearance order of `destinationId`) —
+ *  no separate stored field to drift out of sync with `days`. Used to
+ *  detect when the Organizer's current destination order (or set) no
+ *  longer matches what this itinerary was built from, e.g. after a
+ *  reorder made post-generation. */
+export function generatedStopOrder(itinerary: ItineraryDraft): string[] {
+  const order: string[] = [];
+  for (const day of itinerary.days) {
+    if (order[order.length - 1] !== day.destinationId) order.push(day.destinationId);
+  }
+  return order;
+}
+
+/** True when the Organizer's current destination order/set no longer
+ *  matches the order this itinerary was generated for — e.g. a reorder, add,
+ *  or remove happened after the itinerary was built. An itinerary with no
+ *  days is never "stale" (it's simply not generated yet). */
+export function isItineraryOrderStale(itinerary: ItineraryDraft, currentStopIds: string[]): boolean {
+  if (itinerary.days.length === 0) return false;
+  const generated = generatedStopOrder(itinerary);
+  if (generated.length !== currentStopIds.length) return true;
+  return generated.some((id, i) => id !== currentStopIds[i]);
 }
 
 export function generateItinerary(input: GenerationInput): ItineraryDraft {
-  const { stops, startDate, startLocationId, startLocationName, services } = input;
+  const { stops, startDate, startLocationId, startLocationName, services, roadLegs } = input;
   const dayDates = computeTripDayDates(stops, startDate);
   if (dayDates.length === 0) return { status: "not_generated", generatedAt: null, days: [] };
 
@@ -207,6 +292,9 @@ export function generateItinerary(input: GenerationInput): ItineraryDraft {
   const meals = services.restaurant.meals;
   const vehicles = services.vehicle.vehicles;
   const vehicleLabel = vehicles.length === 0 ? undefined : vehicles.length === 1 ? vehicles[0].name : `${vehicles.length} vehicles`;
+  // roadLegs[i] is the real road leg ending at stops[i] (from stops[i-1], or
+  // from the start when i === 0) — see buildRoadLegsForItinerary.
+  const stopIndexById = new Map(stops.map((s, i) => [s.id, i]));
 
   const days: ItineraryDay[] = dayDates.map((d, idx) => {
     const blocks: ItineraryBlock[] = [];
@@ -236,23 +324,26 @@ export function generateItinerary(input: GenerationInput): ItineraryDraft {
         }
       }
 
-      const fromLoc = prevDestId ? getKeralaLocation(prevDestId) : startLocationId ? getKeralaLocation(startLocationId) : undefined;
-      const toLoc = getKeralaLocation(d.destinationId);
-      if (fromLoc && toLoc && fromLoc.id !== toLoc.id) {
-        const km = distanceBetween(fromLoc, toLoc);
-        const hours = driveHoursBetween(fromLoc, toLoc);
+      // fromName/toName come from the day sequence itself (always correct,
+      // catalog or not) — only the distance/duration source below varies.
+      const fromName = prevDestId ? dayDates[idx - 1].destinationName : startLocationName || "the starting point";
+      const toName = d.destinationName;
+      const title = prevDestId ? `Transfer to ${toName}` : `Depart from ${fromName}`;
+      const toStopIndex = stopIndexById.get(d.destinationId);
+      const roadLeg = roadLegs && toStopIndex !== undefined ? roadLegs[toStopIndex] : undefined;
+
+      if (roadLeg?.status === "ok") {
+        // Real OSRM road distance/time — the same figures and the same
+        // lib/routing.ts call the Destinations & Route page uses, so the
+        // two screens never disagree about the same leg. Works for any
+        // leg, catalog location or not, since it only needs lat/lng.
         const start = cursor;
-        const end = fromMinutes(toMinutes(start) + hours * 60);
+        const end = fromMinutes(toMinutes(start) + roadLeg.durationMin);
         blocks.push({
           id: generateBlockId(),
           type: "travel",
-          title: prevDestId ? `Transfer to ${toLoc.name}` : `Depart from ${startLocationName || fromLoc.name}`,
-          subtitle: [
-            `${fromLoc.name} → ${toLoc.name} · ~${km} km`,
-            vehicleLabel,
-          ]
-            .filter(Boolean)
-            .join(" · "),
+          title,
+          subtitle: [`${fromName} → ${toName} · ${roadLeg.distanceKm} km`, vehicleLabel].filter(Boolean).join(" · "),
           destinationId: d.destinationId,
           date: d.date,
           startTime: start,
@@ -262,6 +353,67 @@ export function generateItinerary(input: GenerationInput): ItineraryDraft {
           locked: true,
         });
         cursor = end;
+      } else if (roadLeg?.status === "unavailable") {
+        // Never silently drop this leg — the road-routing service couldn't
+        // resolve it, so say so plainly instead of guessing a number.
+        blocks.push({
+          id: generateBlockId(),
+          type: "travel",
+          title,
+          subtitle: `${fromName} → ${toName} · ${roadLeg.reason}`,
+          destinationId: d.destinationId,
+          date: d.date,
+          startTime: cursor,
+          endTime: cursor,
+          sourceType: "vehicle",
+          sourceId: vehicles[0]?.id ?? null,
+          locked: true,
+        });
+      } else {
+        // No roadLegs supplied at all — only reached for a draft saved
+        // before stops carried lat/lng. Falls back to the previous
+        // straight-line KERALA_LOCATIONS estimate, now clearly labeled as
+        // one (never presented as a road distance).
+        const fromLoc = prevDestId ? getKeralaLocation(prevDestId) : startLocationId ? getKeralaLocation(startLocationId) : undefined;
+        const toLoc = getKeralaLocation(d.destinationId);
+        if (fromLoc && toLoc && fromLoc.id !== toLoc.id) {
+          const km = distanceBetween(fromLoc, toLoc);
+          const hours = driveHoursBetween(fromLoc, toLoc);
+          const start = cursor;
+          const end = fromMinutes(toMinutes(start) + hours * 60);
+          blocks.push({
+            id: generateBlockId(),
+            type: "travel",
+            title,
+            subtitle: [`${fromLoc.name} → ${toLoc.name} · ~${km} km (straight-line estimate)`, vehicleLabel]
+              .filter(Boolean)
+              .join(" · "),
+            destinationId: d.destinationId,
+            date: d.date,
+            startTime: start,
+            endTime: end,
+            sourceType: "vehicle",
+            sourceId: vehicles[0]?.id ?? null,
+            locked: true,
+          });
+          cursor = end;
+        } else {
+          // Neither a real road leg nor a catalog match for either end —
+          // still never silently omit the leg.
+          blocks.push({
+            id: generateBlockId(),
+            type: "travel",
+            title,
+            subtitle: `${fromName} → ${toName} · Distance and travel time unavailable for this leg.`,
+            destinationId: d.destinationId,
+            date: d.date,
+            startTime: cursor,
+            endTime: cursor,
+            sourceType: "vehicle",
+            sourceId: vehicles[0]?.id ?? null,
+            locked: true,
+          });
+        }
       }
 
       const thisStay = hotelStays.find((s) => s.destinationId === d.destinationId && s.status === "booked");

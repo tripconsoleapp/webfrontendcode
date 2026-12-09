@@ -274,6 +274,27 @@ export function isUpcoming(booking: OperatorBooking, today: Date = new Date()): 
   return travel.getTime() > startOfToday.getTime();
 }
 
+/** Days until an upcoming booking's travel date, or null if it isn't
+ *  upcoming (not confirmed, or the date has already arrived). The ONE
+ *  place this is computed — components/operator/bookings-list.tsx's
+ *  urgency chip and components/operator/dashboard/pending-actions-card.tsx's
+ *  "departing soon" count both read this, so a booking's urgency can never
+ *  disagree between the two. */
+export function daysUntilDeparture(booking: OperatorBooking, today: Date = new Date()): number | null {
+  if (!isUpcoming(booking, today)) return null;
+  const travel = new Date(`${booking.travelDate}T00:00:00`);
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((travel.getTime() - startOfToday.getTime()) / 86400000);
+}
+
+/** True urgency, derived from the booking's own real travel date — never
+ *  invented. `thresholdDays` defaults to 3, the same window the Phase 2
+ *  dashboard and bookings list both use. */
+export function isDepartingSoon(booking: OperatorBooking, thresholdDays = 3, today: Date = new Date()): boolean {
+  const days = daysUntilDeparture(booking, today);
+  return days !== null && days <= thresholdDays;
+}
+
 export type BookingFilterStatus = "all" | "confirmed" | "upcoming" | "in_progress" | "completed" | "cancelled";
 
 /** The 5 non-"all" filter buckets are mutually exclusive and cover every

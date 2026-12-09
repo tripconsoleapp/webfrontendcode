@@ -5,6 +5,7 @@ import { CheckCircle2, Circle, GraduationCap, MapPin, Phone, ShieldCheck, User, 
 import { buttonVariants } from "@/components/ui/button";
 import { CoordinatorShell } from "@/components/layout/coordinator/coordinator-shell";
 import { useCoordinatorOnboardingState } from "@/lib/use-coordinator-onboarding-state";
+import { ProfileSection } from "@/components/shared/profile-section";
 
 const LEVEL_LABEL: Record<string, string> = {
   unverified: "Unverified",
@@ -73,9 +74,8 @@ export function ProfileContent() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-navy/10 bg-white p-6">
-          <h3 className="font-heading text-lg font-semibold text-navy">Personal Information</h3>
-          <dl className="mt-4 flex flex-col gap-4">
+        <ProfileSection title="Personal Information" icon={<User size={15} />} variant="field">
+          <dl className="flex flex-col gap-4">
             <Row icon={<User size={16} />} label="Full Name" value={personal.fullName} />
             <Row
               icon={<Phone size={16} />}
@@ -93,11 +93,10 @@ export function ProfileContent() {
             />
             <Row icon={<MapPin size={16} />} label="City" value={personal.city} />
           </dl>
-        </div>
+        </ProfileSection>
 
-        <div className="rounded-2xl border border-navy/10 bg-white p-6">
-          <h3 className="font-heading text-lg font-semibold text-navy">Work Preferences</h3>
-          <dl className="mt-4 flex flex-col gap-4">
+        <ProfileSection title="Work Preferences" icon={<GraduationCap size={15} />} variant="field">
+          <dl className="flex flex-col gap-4">
             <div>
               <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Languages Known</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -118,17 +117,13 @@ export function ProfileContent() {
               value={preferences.willingForSchoolTrips ? "Yes" : "No"}
             />
           </dl>
-        </div>
+        </ProfileSection>
 
-        <div className="rounded-2xl border border-navy/10 bg-white p-6">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck size={18} className="text-navy/50" />
-            <h3 className="font-heading text-lg font-semibold text-navy">Verification Status</h3>
-          </div>
-          <span className="mt-3 inline-flex w-fit items-center rounded-full bg-navy/10 px-3 py-1 font-body text-sm font-semibold text-navy">
+        <ProfileSection title="Verification Status" icon={<ShieldCheck size={15} />} variant="field">
+          <span className="inline-flex w-fit items-center rounded-full bg-navy/10 px-3 py-1 font-body text-sm font-semibold text-navy">
             {LEVEL_LABEL[verificationStatus]}
           </span>
-        </div>
+        </ProfileSection>
       </div>
     </CoordinatorShell>
   );

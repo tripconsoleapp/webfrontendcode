@@ -7,7 +7,12 @@ import { CheckCircle2, GraduationCap, ShieldCheck, UserCog } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button";
 import { CoordinatorShell } from "@/components/layout/coordinator/coordinator-shell";
 import { useCoordinatorOnboardingState } from "@/lib/use-coordinator-onboarding-state";
-import { CoordinatorOnboardingState, setCoordinatorVerificationLevel } from "@/lib/coordinator-onboarding";
+import {
+  CoordinatorOnboardingState,
+  setCoordinatorVerificationLevel,
+  COORDINATOR_LADDER_STEPS,
+  COORDINATOR_LADDER_INDEX,
+} from "@/lib/coordinator-onboarding";
 import {
   VerificationRequirementRecord,
   LEVEL1_SLOTS,
@@ -26,6 +31,7 @@ import { FormRequirementCard, FormField } from "@/components/coordinator/verific
 import { LevelProgressCard } from "@/components/coordinator/verification/level-progress-card";
 import { AdminSimulationPanel } from "@/components/coordinator/verification/admin-simulation-panel";
 import { StatusUpdateBanner } from "@/components/operator/status-update-banner";
+import { VerificationLadder } from "@/components/shared/verification-ladder";
 
 const LEVEL_LABEL: Record<string, string> = {
   unverified: "Unverified",
@@ -171,6 +177,8 @@ export function VerificationContent() {
         </div>
 
         <StatusUpdateBanner message={successMessage} onDismiss={() => setSuccessMessage(null)} />
+
+        <VerificationLadder steps={COORDINATOR_LADDER_STEPS} currentIndex={COORDINATOR_LADDER_INDEX[level]} variant="field" />
 
         <div className="rounded-2xl border border-navy/10 bg-white p-6">
           <div className="flex items-center gap-2.5">

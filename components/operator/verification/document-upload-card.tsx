@@ -4,13 +4,27 @@ import { useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, File as FileIcon, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/cn";
 import {
   RequiredDocumentSlot,
   VerificationDocument,
+  DocumentReviewStatus,
   DOCUMENT_STATUS_LABEL,
   DOCUMENT_STATUS_BADGE_CLASS,
   formatFileSize,
 } from "@/lib/operator-verification-mock";
+
+/** One accent color per review status, carried as a left border — the same
+ *  visual-differentiation pattern Phase 2 established for listing/booking
+ *  status, so a document's state reads at a glance before the badge text
+ *  is even parsed. */
+const STATUS_ACCENT: Record<DocumentReviewStatus, string> = {
+  not_submitted: "border-l-navy/15",
+  submitted: "border-l-orange",
+  under_review: "border-l-orange",
+  approved: "border-l-mint",
+  rejected: "border-l-destructive",
+};
 
 const ACCEPTED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"];
 const ACCEPTED_MIME = ["application/pdf", "image/jpeg", "image/png"];
@@ -79,7 +93,7 @@ export function DocumentUploadCard({ slot, document, onSubmit }: DocumentUploadC
   }
 
   return (
-    <div className="rounded-2xl border border-navy/10 bg-white p-5 sm:p-6">
+    <div className={cn("rounded-2xl border border-l-4 border-navy/10 bg-white p-5 sm:p-6", STATUS_ACCENT[status])}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="font-heading text-base font-semibold text-navy">

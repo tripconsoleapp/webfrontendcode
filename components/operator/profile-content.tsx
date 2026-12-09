@@ -12,12 +12,15 @@ import {
   getFormalVerificationLevel,
   getProfileCompletion,
   updateOperatorBusinessInfo,
+  OPERATOR_LADDER_STEPS,
+  OPERATOR_LADDER_INDEX,
 } from "@/lib/operator-onboarding";
 import { VerificationCards } from "@/components/operator/verification-cards";
 import { ProfileOverviewCard } from "@/components/operator/profile/profile-overview-card";
 import { BusinessInfoCard, ContactInfoCard, BusinessCategoriesCard } from "@/components/operator/profile/profile-info-cards";
 import { ProfileEditForm } from "@/components/operator/profile/profile-edit-form";
 import { StatusUpdateBanner } from "@/components/operator/status-update-banner";
+import { VerificationLadder } from "@/components/shared/verification-ladder";
 
 export function ProfileContent() {
   const { state: onboardingState, loaded } = useOperatorOnboardingState();
@@ -111,12 +114,18 @@ export function ProfileContent() {
           </>
         )}
 
-        <div id="verification" className="scroll-mt-6">
-          <h3 className="mb-3 font-heading text-lg font-semibold text-navy">Account &amp; Verification Status</h3>
-          <p className="mb-3 font-body text-xs text-text-grey">
-            These statuses are set by TripConsole admin review — they can&rsquo;t be changed from this page.
-          </p>
+        <div id="verification" className="flex scroll-mt-6 flex-col gap-4">
+          <div>
+            <h3 className="mb-1 font-heading text-lg font-semibold text-navy">Verification Summary</h3>
+            <p className="font-body text-xs text-text-grey">
+              Set by TripConsole admin review — these statuses can&rsquo;t be changed from this page.
+            </p>
+          </div>
+          <VerificationLadder steps={OPERATOR_LADDER_STEPS} currentIndex={OPERATOR_LADDER_INDEX[formalLevel]} variant="operator" />
           <VerificationCards reviewStatus={record.verificationStatus} formalLevel={formalLevel} />
+          <Link href="/operator/verification" className="self-start font-body text-sm font-semibold text-orange underline underline-offset-2">
+            View full verification details
+          </Link>
         </div>
       </div>
     </OperatorShell>

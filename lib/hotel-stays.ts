@@ -4,10 +4,28 @@ import {
   RoomSelectionItem,
 } from "./listing-draft";
 
-function addDays(iso: string, days: number) {
-  const d = new Date(iso);
+// Parses in explicit LOCAL midnight (never UTC) and formats back from local
+// date fields, so calendar-day arithmetic never round-trips through UTC —
+// the previous new Date(iso)/toISOString() round-trip could stop advancing
+// the date entirely when `iso` landed on a DST spring-forward day in a
+// negative-UTC-offset timezone (e.g. America/Los_Angeles, America/New_York).
+// Anything that isn't a genuine YYYY-MM-DD calendar date, or a non-integer
+// `days`, is returned unchanged rather than thrown or replaced.
+function addDays(iso: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match || !Number.isInteger(days)) return iso;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return iso;
+  }
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
 }
 
 /** Turns the real overnight stops into dated stay records, sequential from

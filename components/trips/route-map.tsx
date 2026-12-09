@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { KeralaLocation } from "@/lib/kerala-locations";
+import { RouteLeg } from "@/lib/routing";
 
 const LeafletRouteMap = dynamic(() => import("./leaflet-route-map"), {
   ssr: false,
@@ -19,6 +20,12 @@ interface RouteMapProps {
   selectedId?: string | null;
   onSelectStop?: (id: string) => void;
   showFitControl?: boolean;
+  legs?: RouteLeg[];
+  /** Optional and additive — omitted (the default everywhere today) means
+   *  the map behaves exactly as before. When provided, tapping/clicking
+   *  an empty point on the map reports that point's lat/lng; existing
+   *  marker-click (onSelectStop) behavior is unaffected either way. */
+  onMapClick?: (lat: number, lng: number) => void;
 }
 
 export function RouteMap(props: RouteMapProps) {

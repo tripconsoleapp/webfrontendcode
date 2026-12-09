@@ -280,11 +280,17 @@ export interface BasicsSummary {
 }
 
 /** One overnight destination as chosen in the Destinations step — only
- *  stops with nights > 0 are included, since a day visit needs no stay. */
+ *  stops with nights > 0 are included, since a day visit needs no stay.
+ *  `lat`/`lng` are optional and additive (older saved drafts predate them)
+ *  — when present, the Itinerary step can look up a real OSRM road leg for
+ *  this stop instead of requiring it to be one of the fixed
+ *  KERALA_LOCATIONS catalog entries. */
 export interface DestinationStopSummary {
   id: string;
   name: string;
   nights: number;
+  lat?: number;
+  lng?: number;
 }
 
 /** A short route label ("Kochi → Munnar") plus the real overnight stops,
@@ -299,6 +305,15 @@ export interface DestinationsSummary {
   stops: DestinationStopSummary[];
   startLocationId?: string;
   startLocationName?: string;
+  /** Optional and additive (Phase C.1) — a draft saved before this field
+   *  existed simply has it `undefined` after JSON.parse, same as any other
+   *  older-shape field in this store (see `getDestinationsSummary`'s
+   *  `stops` default below). The Destinations page is the only reader that
+   *  needs these for restoration, and it must validate them (finite number,
+   *  within Kerala bounds) before use rather than trust raw storage. */
+  startLocationDistrict?: string;
+  startLocationLat?: number;
+  startLocationLng?: number;
 }
 
 export type ItineraryBlockType =

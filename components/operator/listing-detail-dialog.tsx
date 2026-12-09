@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Clock3, Info, X } from "lucide-react";
 import { BUSINESS_TYPE_OPTIONS, OperatorFormalVerificationLevel } from "@/lib/operator-onboarding";
-import { OperatorListing, getListingVisibilityEligibility } from "@/lib/operator-listings-mock";
+import { OperatorListing, getListingVisibilityEligibility, getListingPrimaryPrice } from "@/lib/operator-listings-mock";
 import { ListingStatusBadge, SampleDataTag } from "@/components/operator/listing-badges";
 import { ListingVisibilityBadge } from "@/components/operator/listing-visibility-badge";
 import { ListingImage } from "@/components/operator/listing-image";
@@ -11,29 +11,6 @@ const TYPE_LABEL = Object.fromEntries(BUSINESS_TYPE_OPTIONS.map((o) => [o.id, o.
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatCurrency(amount: number) {
-  return `₹${amount.toLocaleString("en-IN")}`;
-}
-
-/** The primary price to show in the summary — whichever field this
- *  category's details actually have, read loosely rather than with a
- *  per-category renderer (the form itself is where the full breakdown
- *  lives; this dialog just needs one headline number). */
-function primaryPrice(listing: OperatorListing): string | null {
-  const details = listing.details as Record<string, unknown> | undefined;
-  if (!details) return null;
-  if (listing.category === "vehicle_provider" && typeof details.perDayPrice === "number") {
-    return `${formatCurrency(details.perDayPrice)} / day`;
-  }
-  if (listing.category === "hotel" && typeof details.pricePerRoomPerNight === "number") {
-    return `${formatCurrency(details.pricePerRoomPerNight)} / room / night`;
-  }
-  if (listing.category === "restaurant" && typeof details.pricePerPerson === "number") {
-    return `${formatCurrency(details.pricePerPerson)} / person`;
-  }
-  return null;
 }
 
 interface ListingDetailDialogProps {
@@ -46,7 +23,7 @@ export function ListingDetailDialog({ listing, formalLevel, onClose }: ListingDe
   if (!listing) return null;
 
   const details = listing.details as { description?: string } | undefined;
-  const price = primaryPrice(listing);
+  const price = getListingPrimaryPrice(listing);
   const visibility = getListingVisibilityEligibility(listing, formalLevel);
 
   return (

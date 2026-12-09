@@ -1,12 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/mock-trips";
-import { VEHICLE_TYPES } from "@/lib/mock-vehicle-catalog";
+import { getRecommendedVehicleTypes } from "@/lib/vehicle-recommendation";
 import { useTripContext } from "@/lib/use-trip-context";
 import { TransportContextHeader } from "./transport-context-header";
 
@@ -14,6 +15,10 @@ export function VehicleTypeSelect({ template }: { template?: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
   const { passengerCount, ready } = useTripContext();
+  const vehicleTypes = useMemo(
+    () => getRecommendedVehicleTypes(passengerCount),
+    [passengerCount]
+  );
 
   const query = template ? `&template=${template}` : "";
   const backHref = `/trips/create/services/vehicle${template ? `?template=${template}` : ""}`;
@@ -70,7 +75,7 @@ export function VehicleTypeSelect({ template }: { template?: string }) {
         animate="show"
         className="flex flex-col gap-4"
       >
-        {VEHICLE_TYPES.map((type, index) => (
+        {vehicleTypes.map((type, index) => (
           <motion.button
             key={type.id}
             variants={item}

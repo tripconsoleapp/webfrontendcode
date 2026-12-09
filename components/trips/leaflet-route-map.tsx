@@ -2,12 +2,13 @@
 
 import "leaflet/dist/leaflet.css";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Polyline, Tooltip, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { Locate, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { KeralaLocation } from "@/lib/kerala-locations";
+import { RouteLeg } from "@/lib/routing";
 
 const KOCHI_FALLBACK: [number, number] = [9.9312, 76.2673];
 
@@ -36,10 +37,22 @@ function createPinIcon(
   });
 }
 
-// No routing service is configured in this project (see
-// shared-location-picker.tsx's header comment) — stops are shown only as
-// numbered pins. A straight or curved line between them would imply a
-// real route that was never calculated, so none is drawn.
+// A real routing service IS now wired in here (lib/routing.ts, via
+// lib/use-road-route.ts) — this is the "replace that one 'no line'
+// decision" moment shared-location-picker.tsx's header comment
+// anticipated. An "ok" leg draws the real road geometry OSRM returned;
+// an "unavailable" leg draws no line at all (never a straight guess) and
+// is marked with a small point instead, exactly like Map Planner Lab's
+// own established pattern for the same situation.
+
+function createUnavailableIcon() {
+  return L.divIcon({
+    html: `<div style="width:16px;height:16px;border-radius:9999px;background:#FFFFFF;border:2px solid #FF6B35;display:flex;align-items:center;justify-content:center;font:bold 10px sans-serif;color:#FF6B35;">!</div>`,
+    className: "route-unavailable-icon",
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+}
 
 function fitStopsView(map: L.Map, stops: KeralaLocation[]) {
   if (stops.length === 0) return;
@@ -103,8 +116,23 @@ function ZoomControls({
   showFit: boolean;
 }) {
   const map = useMap();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Leaflet determines its own 'click' from raw mousedown/mouseup tracking
+  // (drag-vs-click detection), not from the native DOM 'click' event — so
+  // a React onClick stopPropagation() on this overlay does NOT stop the
+  // map from also treating the same tap as a map click. This is Leaflet's
+  // own documented fix for exactly this situation (the same helper its
+  // built-in controls use), applied once the real DOM node exists.
+  useEffect(() => {
+    if (containerRef.current) L.DomEvent.disableClickPropagation(containerRef.current);
+  }, []);
+
   return (
-    <div className="absolute right-6 top-6 z-[800] flex flex-col overflow-hidden rounded-xl bg-white shadow-md">
+    <div
+      ref={containerRef}
+      className="absolute right-6 top-6 z-[800] flex flex-col overflow-hidden rounded-xl bg-white shadow-md"
+    >
       <button
         type="button"
         onClick={() => map.zoomIn()}
@@ -137,6 +165,20 @@ function ZoomControls({
       )}
     </div>
   );
+}
+
+/** Same pattern as components/trips/location/location-map-inner.tsx's
+ *  ClickToPlace — only mounted when `onMapClick` is actually supplied, so
+ *  omitting the prop leaves the map's click behavior exactly as it was
+ *  (marker clicks still only fire their own onSelectStop handler; empty
+ *  map area is otherwise inert, same as before this change). */
+function ClickToAdd({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+  useMapEvents({
+    click(e) {
+      onPick(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
 }
 
 function AttributionPosition() {
@@ -182,6 +224,12 @@ interface LeafletRouteMapProps {
   selectedId?: string | null;
   onSelectStop?: (id: string) => void;
   showFitControl?: boolean;
+  /** Real OSRM legs for consecutive `stops`, in order — optional and
+   *  additive. Omitted or empty renders exactly as before (pins only,
+   *  no line). See lib/use-road-route.ts. */
+  legs?: RouteLeg[];
+  /** Optional and additive — see RouteMapProps in route-map.tsx. */
+  onMapClick?: (lat: number, lng: number) => void;
 }
 
 export default function LeafletRouteMap({
@@ -190,6 +238,8 @@ export default function LeafletRouteMap({
   selectedId = null,
   onSelectStop,
   showFitControl = true,
+  legs = [],
+  onMapClick,
 }: LeafletRouteMapProps) {
   const focusedStop = stops.find((s) => s.id === selectedId);
   const initialCenter: [number, number] = stops[0]
@@ -223,6 +273,17 @@ export default function LeafletRouteMap({
         />
         <AttributionPosition />
         <MapResizeHandler />
+        {onMapClick && <ClickToAdd onPick={onMapClick} />}
+
+        {legs.map((leg, i) =>
+          leg.status === "ok" ? (
+            <Polyline key={`leg-${i}`} positions={leg.coordinates} pathOptions={{ color: "#2D3E50", weight: 4, opacity: 0.7 }} />
+          ) : (
+            <Marker key={`leg-${i}`} position={[(leg.from.lat + leg.to.lat) / 2, (leg.from.lng + leg.to.lng) / 2]} icon={createUnavailableIcon()}>
+              <Tooltip sticky>Road route unavailable for this leg.</Tooltip>
+            </Marker>
+          )
+        )}
 
         {stops.map((stop, index) => (
           <Marker
