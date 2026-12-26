@@ -49,7 +49,8 @@ export function SubmittedTripStatus({ tripId }: { tripId: string }) {
       .then((trip) => !cancelled && setResult({ trip: trip as TripDetail }))
       .catch((e: unknown) => {
         if (cancelled) return;
-        const missing = e instanceof ApiError && e.status === 404;
+        // 403: someone else's trip. Don't offer to try again.
+        const missing = e instanceof ApiError && (e.status === 403 || e.status === 404);
         // A failed re-check leaves the trip on screen.
         setResult((current) => (current?.trip ? { ...current } : { error: missing ? "missing" : "failed" }));
       });
