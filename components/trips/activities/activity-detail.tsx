@@ -27,7 +27,7 @@ export function ActivityDetail({
   const [activeImage, setActiveImage] = useState(activity.heroImage);
   const fits = fitsGroup(activity.capacity, trip.passengerCount);
   const thumbnails = [activity.heroImage, ...activity.galleryImages];
-  const destinationName = trip.stops.find((s) => s.id === destinationId)?.name;
+  const destinationName = trip.activityStops.find((s) => s.id === destinationId)?.name;
 
   return (
     <div className="flex flex-col gap-6 pb-10">

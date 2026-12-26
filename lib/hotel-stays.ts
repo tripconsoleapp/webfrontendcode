@@ -148,12 +148,16 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
   } = input;
 
   const overnightStops = allStops.filter((s) => s.nights > 0);
-  if (overnightStops.length === 0) return { status: "ok", stays: [], warnings: [] };
+  // A route with only day visits has no stays, but Meals and Activities still
+  // need the date of each visit: those come back with 0 nights, checking in
+  // and out on the same day.
+  const datedStops = overnightStops.length > 0 ? overnightStops : allStops;
+  if (datedStops.length === 0) return { status: "ok", stays: [], warnings: [] };
 
   if (!tripStartDate) {
     return {
       status: "unavailable",
-      stays: computeStayDates(overnightStops, new Date().toISOString().slice(0, 10)).map((s) => ({
+      stays: computeStayDates(datedStops, new Date().toISOString().slice(0, 10)).map((s) => ({
         ...s,
         estimated: true,
         warnings: ["Trip start date isn't set yet — this date is a placeholder, not a schedule."],
@@ -199,10 +203,10 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
   });
 
   const scheduledById = new Map(schedule.stops.map((s) => [s.id, s]));
-  const naiveById = new Map(computeStayDates(overnightStops, tripStartDate).map((s) => [s.destinationId, s]));
+  const naiveById = new Map(computeStayDates(datedStops, tripStartDate).map((s) => [s.destinationId, s]));
 
   let anyEstimated = false;
-  const stays: HotelStaySchedule[] = overnightStops.map((stop) => {
+  const stays: HotelStaySchedule[] = datedStops.map((stop) => {
     const scheduled = scheduledById.get(stop.id);
     const indexInAllStops = allStops.findIndex((s) => s.id === stop.id);
     const legIsEstimate = indexInAllStops < 0 || estimateFlags[indexInAllStops];

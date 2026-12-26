@@ -38,7 +38,7 @@ export function ActivityDiscovery({ destinationId, template }: { destinationId: 
   const trip = useTripContext();
   const templateQuery = template ? `?template=${template}` : "";
 
-  const destinationName = trip.stops.find((s) => s.id === destinationId)?.name ?? destinationId;
+  const destinationName = trip.activityStops.find((s) => s.id === destinationId)?.name ?? destinationId;
 
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortKey>("best");

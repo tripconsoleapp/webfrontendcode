@@ -13,7 +13,7 @@ import {
   ServicesDraft,
 } from "./listing-draft";
 import { getKeralaLocation, distanceBetween, driveHoursBetween } from "./kerala-locations";
-import { MEAL_LABELS } from "./meal-plan";
+import { MEAL_LABELS, mealDayStops } from "./meal-plan";
 import { MEAL_WINDOWS } from "./activity-plan";
 import { getRoadLeg, getRoadRoute, LatLng, RouteLeg } from "./routing";
 import { computeTripSchedule, DEFAULT_START_TIME as ENGINE_DEFAULT_START_TIME, ScheduledStop, TripScheduleStopInput } from "./trip-schedule";
@@ -129,7 +129,7 @@ export function legacyMealDateMap(stops: DestinationStopSummary[], days: Itinera
 function buildLegacyMealDateMap(stops: DestinationStopSummary[], realArrivalDateByDestination: Map<string, string>): Map<number, string> {
   const map = new Map<number, string>();
   let legacyIndex = 1;
-  for (const stop of stops) {
+  for (const stop of mealDayStops(stops)) {
     const arrivalDate = realArrivalDateByDestination.get(stop.id);
     for (let n = 0; n < stop.nights; n++) {
       if (arrivalDate) map.set(legacyIndex, addDaysIso(arrivalDate, n));

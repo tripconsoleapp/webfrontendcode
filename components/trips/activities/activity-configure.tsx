@@ -88,11 +88,11 @@ export function ActivityConfigure({
       dest?.activities ?? [],
       editId,
       draft.restaurant.meals,
-      trip.stops,
+      trip.mealStops,
       trip.startDate
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, startTime, endTime, destinationId, editId, loadedExisting, trip.stops, trip.startDate]);
+  }, [date, startTime, endTime, destinationId, editId, loadedExisting, trip.mealStops, trip.startDate]);
 
   const dateOptions = useMemo(() => {
     if (!stayDates?.checkIn || !stayDates.checkOut) return [];
@@ -135,7 +135,7 @@ export function ActivityConfigure({
       ? destinations.map((d) =>
           d.destinationId === destinationId ? { ...d, status: "has_activities" as const, activities: nextActivities } : d
         )
-      : [...destinations, { destinationId, destinationName: stayDates ? trip.stops.find((s) => s.id === destinationId)?.name ?? destinationId : destinationId, status: "has_activities" as const, activities: nextActivities }];
+      : [...destinations, { destinationId, destinationName: stayDates ? trip.activityStops.find((s) => s.id === destinationId)?.name ?? destinationId : destinationId, status: "has_activities" as const, activities: nextActivities }];
     saveServicesDraft({ ...draft, activities: { ...draft.activities, destinations: nextDestinations } });
     router.push(`/trips/create/services/activities/${destinationId}/plan${templateQuery}`);
   }
@@ -146,7 +146,7 @@ export function ActivityConfigure({
         backHref={`/trips/create/services/activities/${destinationId}/activity/${activity.id}${templateQuery}`}
         backLabel="Back to activity"
         eyebrow="Configure"
-        destinationName={trip.stops.find((s) => s.id === destinationId)?.name}
+        destinationName={trip.activityStops.find((s) => s.id === destinationId)?.name}
       />
 
       <div>
