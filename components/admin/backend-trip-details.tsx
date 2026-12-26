@@ -8,6 +8,9 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { adminFetch } from "@/lib/admin/backend-client";
 import { TripPlanSections, planTotal, type TripServiceRow } from "@/components/trips/trip-plan-sections";
+import { TripProfit } from "@/components/admin/trip-profit";
+import type { PricingSettings } from "@/lib/facilitation-charge";
+import { DEFAULT_FACILITATION_PERCENT } from "@/lib/trip-operations";
 import { TripTotal, type BackendCost } from "@/components/trips/trip-total";
 
 interface TripDetail {
@@ -18,12 +21,12 @@ interface TripDetail {
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 export function BackendTripDetails({ tripId }: { tripId: string }) {
-  const [state, setState] = useState<{ trip?: TripDetail; error?: string } | null>(null);
+  const [state, setState] = useState<{ trip?: TripDetail; percent?: number; error?: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    adminFetch<TripDetail>(`/trips/${tripId}`)
-      .then((trip) => !cancelled && setState({ trip }))
+    Promise.all([adminFetch<TripDetail>(`/trips/${tripId}`), adminFetch<PricingSettings>("/settings/pricing")])
+      .then(([trip, pricing]) => !cancelled && setState({ trip, percent: pricing.facilitationChargePercent }))
       .catch((e: unknown) => !cancelled && setState({ error: e instanceof Error ? e.message : "Couldn't load the trip." }));
     return () => {
       cancelled = true;
@@ -47,13 +50,14 @@ export function BackendTripDetails({ tripId }: { tripId: string }) {
 
   return (
     <div className="flex flex-col gap-4" data-testid="trip-details">
-      <TripTotal servicesTotal={organizerTotal} cost={cost} />
+      <TripTotal servicesTotal={organizerTotal} cost={cost} currentPercent={state.percent ?? DEFAULT_FACILITATION_PERCENT} />
       {mispriced && (
         <p className="flex items-start gap-2 font-body text-xs text-amber-800">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           The organizer saw {inr(organizerTotal)} for these services, but the backend priced them at {inr(cost.subtotal ?? 0)}. Check the prices below before approving.
         </p>
       )}
+      <TripProfit tripId={tripId} />
       <TripPlanSections services={services} />
     </div>
   );

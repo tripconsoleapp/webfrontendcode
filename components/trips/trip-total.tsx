@@ -1,4 +1,4 @@
-import { FACILITATION_CHARGE_PERCENT, facilitationCharge } from "@/lib/trip-operations";
+import { facilitationCharge, facilitationChargeLabel } from "@/lib/trip-operations";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
@@ -13,15 +13,16 @@ export interface BackendCost {
 }
 
 /** Services, facilitation charge and total of a submitted trip. A trip sent
- *  back for changes has no snapshot; its total comes from its services. */
-export function TripTotal({ servicesTotal, cost }: { servicesTotal: number; cost?: BackendCost | null }) {
+ *  back for changes has no snapshot; its total comes from its services and
+ *  today's charge. */
+export function TripTotal({ servicesTotal, cost, currentPercent }: { servicesTotal: number; cost?: BackendCost | null; currentPercent: number }) {
   const saved = cost?.totalAmount !== undefined && cost.platformFee !== undefined ? cost : null;
   const services = saved?.subtotal ?? servicesTotal;
-  const charge = saved?.platformFee ?? facilitationCharge(services);
+  const charge = saved?.platformFee ?? facilitationCharge(services, currentPercent);
   const rows: [string, number][] = [
     ["Services", services],
     ...(saved?.bufferAmount ? ([["Contingency", saved.bufferAmount]] as [string, number][]) : []),
-    [`Facilitation charge (${saved?.platformFeePercent ?? FACILITATION_CHARGE_PERCENT}%)`, charge],
+    [facilitationChargeLabel(saved?.platformFeePercent ?? currentPercent), charge],
   ];
   return (
     <dl className="flex flex-col gap-2 rounded-xl bg-navy/[0.03] p-4 font-body text-sm" data-testid="trip-total">

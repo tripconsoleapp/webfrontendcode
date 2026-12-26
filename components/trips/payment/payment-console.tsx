@@ -11,6 +11,7 @@ import { PaymentAttempt, PaymentMethod, PaymentPlanType, TripRecord, getServices
 import {
   computeTripPricing,
   pricingDelta,
+  snapshotFacilitationPercent,
   createNotification,
   createPaymentPlan,
   currentCostSnapshot,
@@ -100,7 +101,7 @@ export function PaymentConsole({ tripId }: { tripId: string }) {
   // Stale-snapshot protection: if the trip was edited after approval and the
   // live estimate no longer matches what was approved, payment is blocked
   // entirely rather than silently charging an outdated amount.
-  const livePricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
+  const livePricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, snapshotFacilitationPercent(snapshot));
   const snapshotStale = Boolean(snapshot && verificationApproved && paymentStatus !== "paid" && pricingDelta(livePricing, snapshot) !== 0);
   // A plan created against an older approved snapshot (e.g. a partial
   // payment was made, then the trip was edited and re-approved at a

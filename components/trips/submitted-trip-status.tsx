@@ -12,6 +12,7 @@ import { GROUP_STATE_LABELS, type PlanTripGroupState } from "@/lib/plan/trips";
 import { submittedTripState } from "@/lib/submitted-trips";
 import { fetchTrip, type BackendTrip } from "@/lib/trip-api";
 import { TripPlanSections, planTotal, type TripServiceRow } from "./trip-plan-sections";
+import { useFacilitationPercent } from "@/lib/facilitation-charge";
 import { TripTotal, type BackendCost } from "./trip-total";
 
 const CHECK_EVERY_MS = 10000;
@@ -41,6 +42,7 @@ export function SubmittedTripStatus({ tripId }: { tripId: string }) {
   const { status: authStatus, user, authedFetch } = useAuth();
   const [result, setResult] = useState<{ trip?: TripDetail; error?: string } | null>(null);
   const [reload, setReload] = useState(0);
+  const charge = useFacilitationPercent();
   const waiting = result?.trip?.status === "UNDER_REVIEW";
 
   useEffect(() => {
@@ -133,7 +135,7 @@ export function SubmittedTripStatus({ tripId }: { tripId: string }) {
           ))}
       </section>
 
-      <TripTotal servicesTotal={planTotal(trip.services)} cost={trip.costSnapshot as BackendCost | null} />
+      <TripTotal servicesTotal={planTotal(trip.services)} cost={trip.costSnapshot as BackendCost | null} currentPercent={charge.percent} />
 
       <TripPlanSections services={trip.services} />
     </div>

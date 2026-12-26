@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, FileCheck } from "lucide-react";
 import { getBasicsSummary, getServicesDraft, getSubmittedTrip, getTripRecord, saveTripRecord } from "@/lib/listing-draft";
-import { computeTripPricing, createCostSnapshot, generateTripReference } from "@/lib/trip-operations";
+import { DEFAULT_FACILITATION_PERCENT, computeTripPricing, createCostSnapshot, generateTripReference } from "@/lib/trip-operations";
+import type { BackendCost } from "@/components/trips/trip-total";
 import { useAuth } from "@/lib/auth-context";
 import { setTripStatus } from "@/lib/user-trips";
 import { sendTripInboxRequest } from "@/lib/trip-inbox";
@@ -71,7 +72,7 @@ export function SubmissionProcessing() {
       const pricing = computeTripPricing(services, {
         passengerCount: basics?.participantCount ?? 0,
         participantBreakdown: basics?.participantBreakdown ?? [],
-      });
+      }, (confirmed.costSnapshot as BackendCost | null)?.platformFeePercent ?? DEFAULT_FACILITATION_PERCENT);
       const trip = getTripRecord(confirmed.id);
       const snapshot = createCostSnapshot(pricing, trip.costSnapshots);
       const submitted = {

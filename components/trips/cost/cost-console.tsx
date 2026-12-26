@@ -9,7 +9,7 @@ import { formatCurrency } from "@/lib/mock-trips";
 import { MEAL_LABELS } from "@/lib/meal-plan";
 import { useTripContext } from "@/lib/use-trip-context";
 import { ServicesDraft, TripRecord, getServicesDraft, getTripRecord } from "@/lib/listing-draft";
-import { FACILITATION_CHARGE_LABEL, pricingDelta, computeTripPricing, currentCostSnapshot, formatCostDelta, TripPricing } from "@/lib/trip-operations";
+import { facilitationChargeLabel, snapshotFacilitationPercent, pricingDelta, computeTripPricing, currentCostSnapshot, formatCostDelta, TripPricing } from "@/lib/trip-operations";
 
 type SectionKey = "vehicle" | "hotel" | "restaurant" | "activities";
 
@@ -47,8 +47,8 @@ export function CostConsole({ tripId }: { tripId: string }) {
     );
   }
 
-  const pricing: TripPricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
   const snapshot = currentCostSnapshot(record.costSnapshots);
+  const pricing: TripPricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, snapshotFacilitationPercent(snapshot));
   const delta = snapshot ? pricingDelta(pricing, snapshot) : 0;
   const changedSince = snapshot
     ? {
@@ -232,7 +232,7 @@ export function CostConsole({ tripId }: { tripId: string }) {
         <div className="flex flex-col gap-2 font-body text-sm text-navy">
           <div className="flex items-center justify-between"><span className="text-text-grey">Subtotal</span><span>{formatCurrency(pricing.subtotal)}</span></div>
           {pricing.contingency > 0 && <div className="flex items-center justify-between"><span className="text-text-grey">Contingency</span><span>{formatCurrency(pricing.contingency)}</span></div>}
-          <div className="flex items-center justify-between"><span className="text-text-grey">{FACILITATION_CHARGE_LABEL}</span><span>{formatCurrency(pricing.facilitationCharge)}</span></div>
+          <div className="flex items-center justify-between"><span className="text-text-grey">{facilitationChargeLabel(pricing.facilitationPercent)}</span><span>{formatCurrency(pricing.facilitationCharge)}</span></div>
           {pricing.taxes > 0 && <div className="flex items-center justify-between"><span className="text-text-grey">Taxes</span><span>{formatCurrency(pricing.taxes)}</span></div>}
           {pricing.discounts > 0 && <div className="flex items-center justify-between"><span className="text-text-grey">Discounts</span><span>-{formatCurrency(pricing.discounts)}</span></div>}
         </div>

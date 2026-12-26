@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth-context";
 import { backendTripDecision, fetchTrip, submitTrip } from "@/lib/trip-api";
 import { sendTripInboxRequest } from "@/lib/trip-inbox";
 import { computeTripPricing, createCostSnapshot, createNotification, currentCostSnapshot, pricingDelta, supersedeCostSnapshots } from "@/lib/trip-operations";
+import { useFacilitationPercent } from "@/lib/facilitation-charge";
 
 const AFFECTED_LABEL: Record<NonNullable<TripVerification["affectedSection"]>, string> = {
   vehicle: "Transport",
@@ -73,6 +74,7 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
   const trip = useTripContext();
+  const charge = useFacilitationPercent();
   const [record, setRecord] = useState<TripRecord | null>(null);
   const startedReview = useRef(false);
   const [resubmitError, setResubmitError] = useState<string | null>(null);
@@ -174,7 +176,7 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
   }
 
   const snapshot = currentCostSnapshot(record.costSnapshots);
-  const livePricing = computeTripPricing(getServicesDraft(), { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
+  const livePricing = computeTripPricing(getServicesDraft(), { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, charge.percent);
   const approvedButStale = record.verification.status === "approved" && snapshot !== null && pricingDelta(livePricing, snapshot) !== 0;
 
   function persist(next: TripRecord) {
@@ -194,17 +196,18 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
       }
       try {
         setResubmitError(null);
-        await submitTrip(backendTripId, authedFetch);
+        await submitTrip(backendTripId, authedFetch, charge.percent);
       } catch (e) {
         setResubmitError(e instanceof Error ? e.message : "Couldn't resubmit the trip.");
+        charge.reload();
         return;
       }
     }
     const services = getServicesDraft();
-    const pricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
+    const pricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, charge.percent);
     const latest = currentCostSnapshot(record.costSnapshots);
     let costSnapshots = record.costSnapshots;
-    if (!latest || pricingDelta(pricing, latest) !== 0) {
+    if (!latest || latest.total !== pricing.total) {
       costSnapshots = [...supersedeCostSnapshots(record.costSnapshots), createCostSnapshot(pricing, record.costSnapshots)];
     }
     const next: TripRecord = {
