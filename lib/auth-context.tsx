@@ -207,8 +207,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       const sessionUser = applyTokens(tokens);
       return sessionUser ? tokens.accessToken : null;
-    } catch {
-      clearSession();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearSession();
+        return null;
+      }
+      // Anything else (the page was reloaded or closed while this was
+      // running, or the server couldn't be reached) says nothing about the
+      // session, so the stored token stays for the next page load.
+      accessTokenRef.current = null;
+      setUser(null);
+      setStatus("unauthenticated");
       return null;
     }
   }, [applyTokens, clearSession]);
