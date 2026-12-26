@@ -135,6 +135,10 @@ function toSessionUser(accessToken: string): SessionUser | null {
   };
 }
 
+/** Shown when an admin account is used on the organizer site, which it can't
+ *  create trips on. Admins sign in at /admin/login. */
+export const ADMIN_ACCOUNT_MESSAGE = "This is an admin account. Please use the admin login.";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -205,6 +209,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: { refreshToken: storedRefreshToken },
       });
+      if (toSessionUser(tokens.accessToken)?.role === "ADMIN") {
+        clearSession();
+        return null;
+      }
       const sessionUser = applyTokens(tokens);
       return sessionUser ? tokens.accessToken : null;
     } catch (error) {
@@ -260,6 +268,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: { identifier, password },
       });
+      if (toSessionUser(tokens.accessToken)?.role === "ADMIN") {
+        try {
+          await apiFetch("/auth/logout", { method: "POST", accessToken: tokens.accessToken });
+        } catch {
+          // Best effort: the tokens are dropped here either way.
+        }
+        throw new ApiError(403, ADMIN_ACCOUNT_MESSAGE, null);
+      }
       const sessionUser = applyTokens(tokens);
       await fetchProfile(sessionUser);
     },

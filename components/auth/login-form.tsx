@@ -8,7 +8,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { FormError } from "@/components/ui/form-error";
-import { useAuth } from "@/lib/auth-context";
+import { ADMIN_ACCOUNT_MESSAGE, useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { DEMO_MODE, DEMO_CREDENTIALS } from "@/lib/demo-backend";
 
@@ -128,6 +128,11 @@ export function LoginForm() {
           </div>
 
           <FormError message={error} />
+          {error === ADMIN_ACCOUNT_MESSAGE && (
+            <Link href="/admin/login" className="-mt-2 font-body text-base font-medium text-orange hover:underline">
+              Go to admin login
+            </Link>
+          )}
 
           <Button
             type="submit"
