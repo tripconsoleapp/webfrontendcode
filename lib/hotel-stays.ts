@@ -2,9 +2,10 @@ import {
   DestinationStay,
   DestinationStopSummary,
   RoomSelectionItem,
+  ServicesDraft,
 } from "./listing-draft";
-import { computeTripSchedule, TripScheduleStopInput } from "./trip-schedule";
-import { buildCatalogFallbackLeg, buildRoadLegsForItinerary } from "./itinerary";
+import { computeTripSchedule, TripScheduleInput, TripScheduleStopInput } from "./trip-schedule";
+import { buildCatalogFallbackLeg, buildRoadLegsForItinerary, scheduleAroundPlans } from "./itinerary";
 import type { RouteLeg } from "./routing";
 
 // Parses in explicit LOCAL midnight (never UTC) and formats back from local
@@ -80,6 +81,8 @@ export interface HotelStaySchedule {
   checkOut: string;
   estimated: boolean;
   warnings: string[];
+  /** "HH:MM" on the `checkIn` day; absent when it isn't known. */
+  arrivalTime?: string;
 }
 
 export interface HotelScheduleResult {
@@ -109,6 +112,9 @@ export interface HotelScheduleInput {
   startLocationName: string;
   startLocationLat?: number;
   startLocationLng?: number;
+  /** Meals and activities already planned — they lengthen a day visit, so
+   *  they move the arrival at the stops after it. */
+  services?: Pick<ServicesDraft, "restaurant" | "activities">;
   signal?: AbortSignal;
 }
 
@@ -144,6 +150,7 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
     startLocationName,
     startLocationLat,
     startLocationLng,
+    services,
     signal,
   } = input;
 
@@ -191,7 +198,7 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
     nights: s.nights,
   }));
 
-  const schedule = computeTripSchedule({
+  const scheduleInput: TripScheduleInput = {
     startLocation: { id: startLocationId, name: startLocationName || "the starting point" },
     tripStartDate,
     tripEndDate,
@@ -200,7 +207,8 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
     stops: scheduleStops,
     roadLegs: effectiveRoadLegs,
     // returnLeg intentionally omitted — see doc comment above.
-  });
+  };
+  const schedule = services ? scheduleAroundPlans(scheduleInput, services) : computeTripSchedule(scheduleInput);
 
   const scheduledById = new Map(schedule.stops.map((s) => [s.id, s]));
   const naiveById = new Map(computeStayDates(datedStops, tripStartDate).map((s) => [s.destinationId, s]));
@@ -221,6 +229,7 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
         checkOut: scheduled.departureDate,
         estimated: legIsEstimate,
         warnings: scheduled.warnings,
+        arrivalTime: scheduled.arrivalTime ?? undefined,
       };
     }
 

@@ -42,7 +42,7 @@ export function ActivityConfigure({
   const stayDates = hotelSchedule?.stays.find((d) => d.destinationId === destinationId);
 
   const [date, setDate] = useState(stayDates?.checkIn ?? "");
-  const [startTime, setStartTime] = useState(activity.timesAvailable[0] ?? "09:00");
+  const [pickedTime, setStartTime] = useState<string | null>(null);
   const [participants, setParticipants] = useState(1);
   const [addAnyway, setAddAnyway] = useState(false);
   const [loadedExisting, setLoadedExisting] = useState(!editId);
@@ -74,6 +74,31 @@ export function ActivityConfigure({
     if (stayDates?.checkIn && !date) setDate(stayDates.checkIn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stayDates]);
+
+  // On a day visit the first slot is often before the group gets there, so
+  // start from the first one after arrival that is still free.
+  const arrivalTime = stayDates && stayDates.nights === 0 && date === stayDates.checkIn ? stayDates.arrivalTime : undefined;
+  const suggestedTime = useMemo(() => {
+    const times = activity.timesAvailable;
+    const reachable = arrivalTime ? times.filter((t) => t >= arrivalTime) : [];
+    if (reachable.length === 0) return times[0] ?? "09:00";
+    const draft = getServicesDraft();
+    const planned = draft.activities.destinations.flatMap((d) => d.activities);
+    const free = reachable.find(
+      (t) =>
+        findScheduleConflicts(
+          { date, startTime: t, endTime: addMinutes(t, Math.round(activity.durationHours * 60)) },
+          planned,
+          null,
+          draft.restaurant.meals,
+          trip.mealStops,
+          trip.startDate
+        ).length === 0
+    );
+    return free ?? reachable[0];
+  }, [activity, arrivalTime, date, trip.mealStops, trip.startDate]);
+  const startTime = pickedTime ?? suggestedTime;
+  const beforeArrival = arrivalTime !== undefined && startTime < arrivalTime;
 
   const endTime = addMinutes(startTime, Math.round(activity.durationHours * 60));
   const fits = fitsGroup(activity.capacity, participants);
@@ -208,6 +233,11 @@ export function ActivityConfigure({
               ))}
             </div>
             <p className="mt-1.5 font-body text-xs text-text-grey">Ends around {endTime}</p>
+            {beforeArrival && (
+              <p className="mt-1.5 flex items-center gap-1 font-body text-xs text-orange">
+                <AlertTriangle size={12} /> Your group reaches this destination around {arrivalTime}.
+              </p>
+            )}
           </div>
 
           <div>

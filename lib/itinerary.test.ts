@@ -123,6 +123,52 @@ function withActivity(services: ServicesDraft, destinationId: string, destinatio
 }
 
 // ===========================================================================
+console.log("=== 0. A day visit lasts until its meals and activities are over ===");
+{
+  const visit = (id: string, name: string) => stop(id, name, { nights: 0, overnight: false, visitMinutes: 60, lat: 1, lng: 1 });
+  const build = (stops: DestinationStopSummary[], services: ServicesDraft, legMin = 60, returnDeadline?: string) =>
+    generateItinerary({
+      stops, startDate: "2026-04-01", endDate: "2026-04-01", startTime: "08:00", returnDeadline, startLocationId: "x", startLocationName: "Start",
+      services, roadLegs: stops.map(() => leg(40, legMin)), returnLeg: leg(40, legMin),
+    });
+  const block = (d: ReturnType<typeof build>, title: string) => d.days.flatMap((x) => x.blocks).find((b) => b.title.startsWith(title));
+  const errors = (d: ReturnType<typeof build>) => d.days.flatMap((x) => x.conflicts).filter((c) => c.level === "error").map((c) => c.message);
+
+  const none = build([visit("a", "A")], emptyServices());
+  check("nothing planned -> return right after the visit, as before", block(none, "Return")?.startTime === "10:00", block(none, "Return"));
+
+  const lunch = build([visit("a", "A")], withMeal(emptyServices(), 1, "a", "A"));
+  check("return waits for lunch", block(lunch, "Return")?.startTime === "14:00", block(lunch, "Return"));
+  check("no overlap left", errors(lunch).length === 0, errors(lunch));
+
+  const act = build([visit("a", "A")], withActivity(withMeal(emptyServices(), 1, "a", "A"), "a", "A", "2026-04-01"));
+  check("return waits for the later activity", block(act, "Return")?.startTime === "16:00", block(act, "Return"));
+
+  const breakfast = build([visit("a", "A")], withMeal(emptyServices(), 1, "a", "A", "breakfast"), 90);
+  check("breakfast starts on arrival", block(breakfast, "Breakfast")?.startTime === "09:30", block(breakfast, "Breakfast"));
+  check("breakfast doesn't overlap the drive", errors(breakfast).length === 0, errors(breakfast));
+
+  const two = build([visit("a", "A"), visit("b", "B")], withActivity(withMeal(emptyServices(), 1, "a", "A"), "b", "B", "2026-04-01"));
+  check("the next stop waits for lunch too", block(two, "Transfer to B")?.startTime === "14:00", block(two, "Transfer to B"));
+  check("and the return for the activity there", block(two, "Return")?.startTime === "16:00", block(two, "Return"));
+  check("an activity during the drive is still flagged", errors(two).length === 1, errors(two));
+
+  const late = build([visit("a", "A")], withMeal(emptyServices(), 1, "a", "A"), 60, "14:30");
+  check("missing the return deadline is reported", late.feasible === false && late.days.some((d) => d.conflicts.some((c) => c.message.includes("return deadline"))));
+
+  const early = emptyServices();
+  withActivity(early, "a", "A", "2026-04-01");
+  Object.assign(early.activities.destinations[0].activities[0], { startTime: "06:00", endTime: "07:00" });
+  check("an activity over before departure is flagged", errors(build([visit("a", "A")], early)).some((m) => m.includes("before the group reaches A")));
+
+  const night = generateItinerary({
+    stops: [stop("a", "A", { nights: 1, overnight: true, visitMinutes: 60, lat: 1, lng: 1 })], startDate: "2026-04-01", endDate: "2026-04-02", startTime: "08:00",
+    startLocationId: "x", startLocationName: "Start", services: withMeal(emptyServices(), 1, "a", "A"), roadLegs: [leg(40, 60)], returnLeg: leg(40, 60),
+  });
+  check("an overnight stop still leaves at 08:00 next day", block(night, "Return")?.startTime === "08:00" && block(night, "Return")?.date === "2026-04-02", block(night, "Return"));
+}
+
+// ===========================================================================
 console.log("=== 1. One-day trip with one day-visit destination ===");
 {
   const a = stop("a", "Alleppey", { nights: 0, overnight: false, visitMinutes: 120, lat: 1, lng: 1 });
