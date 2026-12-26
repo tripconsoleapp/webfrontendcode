@@ -5,7 +5,8 @@ import { ChevronDown, ChevronUp, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/mock-trips";
 import { ParticipantBreakdownEntry, ServicesDraft, getServicesDraft } from "@/lib/listing-draft";
-import { FACILITATION_CHARGE_LABEL, computeTripPricing } from "@/lib/trip-operations";
+import { computeTripPricing, facilitationChargeLabel } from "@/lib/trip-operations";
+import { useFacilitationPercent } from "@/lib/facilitation-charge";
 import { useTripContext } from "@/lib/use-trip-context";
 
 /**
@@ -46,6 +47,7 @@ export function DraftCostConsole({
   className?: string;
 }) {
   const tripContext = useTripContext();
+  const charge = useFacilitationPercent();
   const [ownServices, setOwnServices] = useState<ServicesDraft | null>(null);
   const [expanded, setExpanded] = useState(defaultExpanded);
 
@@ -63,7 +65,7 @@ export function DraftCostConsole({
 
   const passengerCount = liveParticipantCount ?? tripContext.passengerCount;
   const participantBreakdown = liveParticipantBreakdown ?? tripContext.participantBreakdown;
-  const pricing = computeTripPricing(services, { passengerCount, participantBreakdown });
+  const pricing = computeTripPricing(services, { passengerCount, participantBreakdown }, charge.percent);
   const staffExcluded = pricing.pricingParticipantCount !== pricing.totalTravelerCount;
 
   return (
@@ -100,7 +102,7 @@ export function DraftCostConsole({
             <CostRow label="Food" value={pricing.serviceTotals.dining} />
             <CostRow label="Activities" value={pricing.serviceTotals.activities} />
             {pricing.contingency > 0 && <CostRow label="Contingency" value={pricing.contingency} />}
-            <CostRow label={FACILITATION_CHARGE_LABEL} value={pricing.facilitationCharge} />
+            <CostRow label={facilitationChargeLabel(pricing.facilitationPercent)} value={pricing.facilitationCharge} />
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-navy/10 pt-3">
             <span className="font-body text-sm font-semibold text-navy">Final Total</span>

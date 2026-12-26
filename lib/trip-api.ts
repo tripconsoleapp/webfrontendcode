@@ -71,11 +71,14 @@ export async function createTrip(
  */
 export async function submitTrip(
   tripId: string,
-  authedFetch: <T>(path: string, options?: ApiFetchOptions) => Promise<T>
+  authedFetch: <T>(path: string, options?: ApiFetchOptions) => Promise<T>,
+  /** The facilitation charge shown to the organizer. The backend refuses
+   *  the submission when an admin has changed it since. */
+  expectedChargePercent: number
 ): Promise<BackendTrip> {
   return authedFetch<BackendTrip>(`/trips/${tripId}/status`, {
     method: "PATCH",
-    body: { status: "UNDER_REVIEW", declarationsConfirmed: true },
+    body: { status: "UNDER_REVIEW", declarationsConfirmed: true, expectedChargePercent },
   });
 }
 

@@ -35,7 +35,7 @@ import {
 import { staySummaryCounts } from "@/lib/hotel-stays";
 import { mealCounts } from "@/lib/meal-plan";
 import { activityCounts } from "@/lib/activity-plan";
-import { computeTripPricing } from "@/lib/trip-operations";
+import { DEFAULT_FACILITATION_PERCENT, computeTripPricing } from "@/lib/trip-operations";
 import { useTripContext } from "@/lib/use-trip-context";
 import { useTripMode } from "@/lib/use-trip-mode";
 import { isKsrtcEligible } from "@/lib/transport-eligibility";
@@ -88,7 +88,8 @@ export function ServicesForm({ template, tripId }: { template?: string; tripId?:
   // function, never a second formula. The four per-service numbers below
   // (used by the "Selected Vehicle/Hotel/..." rows further down) now read
   // straight off this result instead of re-deriving themselves inline.
-  const pricing = computeTripPricing(services, { passengerCount, participantBreakdown });
+  // They leave the facilitation charge out, so its percentage doesn't matter here.
+  const pricing = computeTripPricing(services, { passengerCount, participantBreakdown }, DEFAULT_FACILITATION_PERCENT);
   const vehicleCost = pricing.serviceTotals.vehicle;
   const hotelCost = pricing.serviceTotals.hotel;
   const restaurantCost = pricing.serviceTotals.dining;

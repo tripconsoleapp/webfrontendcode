@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { BedDouble, Bus, ChevronLeft, ChevronRight, Compass, Loader2, MapPin, Search, Utensils } from "lucide-react";
+import { RoomRatesEditor } from "@/components/admin/room-rates-editor";
 import { adminFetch } from "@/lib/admin/backend-client";
 import { cn } from "@/lib/cn";
 import { DISCOVERY_DESTINATIONS } from "@/lib/discovery-data";
@@ -76,6 +77,7 @@ export function BackendListingsBoard() {
   const [query, setQuery] = useState("");
   const [counts, setCounts] = useState<Partial<Record<ListingType, number>>>({});
   const [result, setResult] = useState<{ key: string; page?: Page; error?: string } | null>(null);
+  const [ratesOf, setRatesOf] = useState<AdminListing | null>(null);
   const key = `${type}|${place}|${page}`;
 
   // Each tab's total, for the tab labels.
@@ -197,7 +199,7 @@ export function BackendListingsBoard() {
           </p>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {listings.map((l) => (
-              <li key={l.id} className="overflow-hidden rounded-2xl border border-navy/10 bg-white" data-listing-id={l.id}>
+              <li key={l.id} className={cn("overflow-hidden rounded-2xl border border-navy/10 bg-white", ratesOf?.id === l.id && "sm:col-span-2 xl:col-span-3")} data-listing-id={l.id}>
                 <div className="relative h-36 bg-navy/[0.04]">
                   {l.images?.[0] ? (
                     <Image src={l.images[0]} alt="" fill unoptimized className="object-cover" />
@@ -225,7 +227,22 @@ export function BackendListingsBoard() {
                       {inr(l.displayPrice)} <span className="text-xs font-normal text-text-grey">{l.priceUnit}</span>
                     </span>
                   </div>
+                  {l.type === "HOTEL" && (
+                    <button
+                      type="button"
+                      onClick={() => setRatesOf(ratesOf?.id === l.id ? null : l)}
+                      aria-expanded={ratesOf?.id === l.id}
+                      className="mt-2 w-fit font-body text-sm font-semibold text-orange underline-offset-2 hover:underline"
+                    >
+                      {ratesOf?.id === l.id ? "Close rates" : "B2B & selling rates"}
+                    </button>
+                  )}
                 </div>
+                {ratesOf?.id === l.id && (
+                  <div className="p-4 pt-0">
+                    <RoomRatesEditor listingId={l.id} title={l.title} onClose={() => setRatesOf(null)} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -583,6 +583,7 @@ export interface CostSnapshot {
   contingency: number;
   /** Missing on snapshots saved before the charge was shown. */
   facilitationCharge?: number;
+  facilitationPercent?: number;
   taxes: number;
   discounts: number;
   total: number;
