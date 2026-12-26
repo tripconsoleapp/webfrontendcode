@@ -203,6 +203,7 @@ export function formatDateRange(start: string, end: string) {
     day: "2-digit",
     year: "numeric",
   });
+  if (start === end) return endLabel;
   return `${startLabel} - ${endLabel}`;
 }
 

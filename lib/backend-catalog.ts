@@ -17,9 +17,9 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { rememberBackendListings, type BackendListingKind } from "@/lib/backend-listing-cache";
+import { backendPlacesFor, type BackendPlace } from "@/lib/backend-places";
 import { DEMO_MODE } from "@/lib/demo-backend";
-import { DISCOVERY_DESTINATIONS } from "@/lib/discovery-data";
-import { KERALA_LOCATIONS } from "@/lib/kerala-locations";
+import { getDestinationsSummary } from "@/lib/listing-draft";
 import type { Activity, ActivityCategory } from "@/lib/mock-activity-catalog";
 import type { Hotel, PropertyType, RoomType } from "@/lib/mock-hotel-catalog";
 import type { MealType, MenuCategory, PriceTier, Restaurant } from "@/lib/mock-restaurant-catalog";
@@ -238,22 +238,6 @@ export function toPlannerActivity(l: BackendActivity, destinationId: string): Ac
   };
 }
 
-// ─── Which backend place a planner stop is ──────────────────────────────
-
-/** Backend operators are filed under these place names; a few places go by two. */
-const PLACE_ALIASES: Record<string, string[]> = {
-  alleppey: ["Alleppey", "Alappuzha"],
-  "disc-thiruvananthapuram": ["Thiruvananthapuram", "Trivandrum"],
-};
-
-export function backendPlaceNames(destinationId: string): string[] {
-  if (PLACE_ALIASES[destinationId]) return PLACE_ALIASES[destinationId];
-  const name =
-    KERALA_LOCATIONS.find((l) => l.id === destinationId)?.name ??
-    DISCOVERY_DESTINATIONS.find((d) => d.id === destinationId)?.name;
-  return name ? [name] : [];
-}
-
 // ─── Loading them ───────────────────────────────────────────────────────
 
 const SEARCH_TYPE = { hotel: "HOTEL", restaurant: "RESTAURANT", activity: "ACTIVITY" } as const;
@@ -284,25 +268,32 @@ export function usePlannerListings<K extends BackendListingKind>(
   kind: K,
   destinationId: string,
   sample: PlannerItem<K>[]
-): { items: PlannerItem<K>[]; source: ListingSource } {
+): {
+  items: PlannerItem<K>[];
+  source: ListingSource;
+  /** The town they come from, when the stop itself has none. */
+  nearby?: BackendPlace;
+} {
   const { status, isDemoSession, authedFetch } = useAuth();
   const useBackend = !DEMO_MODE && status === "authenticated" && !isDemoSession;
-  const [loaded, setLoaded] = useState<{ key: string; items: PlannerItem<K>[] | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; items: PlannerItem<K>[] | null; nearby?: BackendPlace } | null>(null);
   const key = `${kind}:${destinationId}`;
 
   useEffect(() => {
-    if (!useBackend) return;
+    // No id yet: the page is still reading which stop it is for.
+    if (!useBackend || !destinationId) return;
     let cancelled = false;
-    const names = backendPlaceNames(destinationId);
-    Promise.all(
-      names.map((city) =>
-        authedFetch<SearchResponse<unknown>>(
-          `/search/listings?type=${SEARCH_TYPE[kind]}&city=${encodeURIComponent(city)}&limit=50`
-        )
-      )
-    )
-      .then((pages) => {
-        if (cancelled) return;
+    const stop = getDestinationsSummary()?.stops.find((x) => x.id === destinationId);
+    const load = async () => {
+      // The stop's own town first, then the nearest one with any listings.
+      for (const place of backendPlacesFor(destinationId, stop)) {
+        const pages = await Promise.all(
+          place.searchNames.map((city) =>
+            authedFetch<SearchResponse<unknown>>(
+              `/search/listings?type=${SEARCH_TYPE[kind]}&city=${encodeURIComponent(city)}&limit=50`
+            )
+          )
+        );
         const seen = new Set<string>();
         const items = pages
           .flatMap((p) => p.data)
@@ -312,8 +303,16 @@ export function usePlannerListings<K extends BackendListingKind>(
             seen.add(x.id);
             return true;
           });
+        if (items.length > 0) return { items, nearby: place.distanceKm > 0 ? place : undefined };
+        if (cancelled) break;
+      }
+      return { items: [], nearby: undefined };
+    };
+    load()
+      .then(({ items, nearby }) => {
+        if (cancelled) return;
         rememberBackendListings(kind, items as never);
-        setLoaded({ key, items });
+        setLoaded({ key, items, nearby });
       })
       .catch(() => {
         if (!cancelled) setLoaded({ key, items: null });
@@ -326,5 +325,5 @@ export function usePlannerListings<K extends BackendListingKind>(
   if (!useBackend) return { items: sample, source: status === "loading" && !DEMO_MODE ? "loading" : "sample" };
   if (!loaded || loaded.key !== key) return { items: [], source: "loading" };
   if (!loaded.items) return { items: sample, source: "backend-failed" };
-  return { items: loaded.items, source: "backend" };
+  return { items: loaded.items, source: "backend", nearby: loaded.nearby };
 }

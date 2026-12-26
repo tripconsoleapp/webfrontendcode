@@ -57,7 +57,7 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
   const [themeOnly, setThemeOnly] = useState(false);
 
   const sampleRestaurants = useMemo(() => getRestaurantsForDestination(destinationId), [destinationId]);
-  const { items: placeRestaurants, source: listingSource } = usePlannerListings("restaurant", destinationId, sampleRestaurants);
+  const { items: placeRestaurants, source: listingSource, nearby } = usePlannerListings("restaurant", destinationId, sampleRestaurants);
   const allRestaurants = useMemo(
     () => placeRestaurants.filter((r) => !mealType || r.mealTypes.includes(mealType)),
     [placeRestaurants, mealType]
@@ -235,7 +235,7 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
         />
       )}
 
-      <ListingSourceNote source={listingSource} count={allRestaurants.length} noun="restaurants" />
+      <ListingSourceNote source={listingSource} count={allRestaurants.length} noun="restaurants" nearby={nearby} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-sm text-text-grey">
@@ -324,7 +324,13 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
         </motion.div>
       </AnimatePresence>
 
-      {filtered.length === 0 && (
+      {listingSource === "backend" && allRestaurants.length === 0 && (
+        <p className="rounded-2xl bg-navy/[0.02] px-6 py-10 text-center font-heading text-base font-semibold text-navy">
+          No verified restaurants near this stop yet.
+        </p>
+      )}
+
+      {filtered.length === 0 && allRestaurants.length > 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl bg-navy/[0.02] px-6 py-10 text-center">
           <p className="font-heading text-base font-semibold text-navy">
             No restaurants match your group and meal requirements.
