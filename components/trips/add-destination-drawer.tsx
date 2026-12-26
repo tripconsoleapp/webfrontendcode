@@ -27,6 +27,9 @@ interface AddDestinationDrawerProps {
    *  Omitted (the default everywhere today) means the drawer opens exactly
    *  as before. */
   initialPlace?: GeocodedPlace | null;
+  /** The trip starts and ends on the same day, so a new stop starts out
+   *  without an overnight stay. */
+  oneDayTrip?: boolean;
   onClose: () => void;
   onSubmit: (stop: DestinationStop) => void;
   /** Set while a backend save is in flight (Start-from-Scratch trips only —
@@ -42,6 +45,7 @@ export function AddDestinationDrawer({
   contextStops,
   editingStop,
   initialPlace,
+  oneDayTrip = false,
   onClose,
   onSubmit,
   submitting,
@@ -171,12 +175,12 @@ export function AddDestinationDrawer({
       setVisitMinutesIsEstimate(editingStop.visitMinutesIsEstimate ?? true);
     } else {
       setPlace(initialPlace ?? null);
-      setOvernight(true);
+      setOvernight(!oneDayTrip);
       setNights(1);
       setVisitMinutes(DEFAULT_VISIT_MINUTES);
       setVisitMinutesIsEstimate(true);
     }
-  }, [open, editingStop, initialPlace]);
+  }, [open, editingStop, initialPlace, oneDayTrip]);
 
   // Real road distance/time (lib/routing.ts) for just this one leg,
   // previousStop → the place being added/edited — replaces the old

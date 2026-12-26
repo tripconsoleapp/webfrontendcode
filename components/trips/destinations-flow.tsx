@@ -112,6 +112,15 @@ function MetricValue({ value }: { value: string }) {
   );
 }
 
+/** A suggested place comes with suggested nights, but a trip that starts and
+ *  ends on the same day has none. Nights can still be added by editing the
+ *  stop. */
+function asDayVisitOnOneDayTrip(stop: DestinationStop): DestinationStop {
+  const basics = getBasicsSummary();
+  const oneDay = Boolean(basics?.startDate) && basics?.startDate === basics?.endDate;
+  return oneDay ? { ...stop, nights: 0, overnight: false } : stop;
+}
+
 export function DestinationsFlow({
   startId,
   startLabel,
@@ -269,7 +278,7 @@ export function DestinationsFlow({
   async function addThemePicks(tripId: string | null) {
     const failed: string[] = [];
     for (const pick of inRouteOrder(takeThemePicks(), startLocation)) {
-      let stop = suggestionToStop(pick);
+      let stop = asDayVisitOnOneDayTrip(suggestionToStop(pick));
       stop = { ...stop, id: resolveCanonicalDestinationId(stop) };
       if (tripId) {
         try {
@@ -1156,6 +1165,7 @@ export function DestinationsFlow({
         contextStops={allStops}
         editingStop={editingStop}
         initialPlace={mapPickedPlace}
+        oneDayTrip={basicsInclusiveDays === 1}
         onClose={() => {
           setModalOpen(false);
           setEditingId(null);
@@ -1173,7 +1183,7 @@ export function DestinationsFlow({
             const end = destinations[destinations.length - 1] ?? startLocation;
             return Number.isFinite(end.lat) && Number.isFinite(end.lng) ? { lat: end.lat, lng: end.lng } : null;
           })()}
-          onAddPlace={handleModalSubmit}
+          onAddPlace={(stop) => handleModalSubmit(asDayVisitOnOneDayTrip(stop))}
           onClose={() => setThemeOpen(false)}
         />
       )}
@@ -1182,7 +1192,7 @@ export function DestinationsFlow({
         <DiscoveryEngine
           tripDestinations={destinations.map((d) => ({ id: d.id, name: d.name, lat: d.lat, lng: d.lng }))}
           startLocation={{ id: startLocation.id, name: startLocation.name, lat: startLocation.lat, lng: startLocation.lng }}
-          onAddPlace={handleModalSubmit}
+          onAddPlace={(stop) => handleModalSubmit(asDayVisitOnOneDayTrip(stop))}
           onClose={() => setDiscoveryOpen(false)}
         />
       )}
