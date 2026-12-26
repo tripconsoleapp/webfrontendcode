@@ -215,6 +215,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Anything else (the page was reloaded or closed while this was
       // running, or the server couldn't be reached) says nothing about the
       // session, so the stored token stays for the next page load.
+      // The pause lets a page that is being reloaded go away before it can
+      // redirect to the login page.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       accessTokenRef.current = null;
       setUser(null);
       setStatus("unauthenticated");
