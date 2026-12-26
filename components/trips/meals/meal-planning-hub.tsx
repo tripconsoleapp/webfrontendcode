@@ -43,7 +43,7 @@ export function MealPlanningHub({ template }: { template?: string }) {
     let cancelled = false;
     (async () => {
       const draft = getServicesDraft();
-      const days = computeTripDays(trip.stops);
+      const days = computeTripDays(trip.mealStops);
       let reconciled = reconcileMeals(draft.restaurant.meals, days, trip.passengerCount);
 
       // Backend is authoritative once a real trip exists — recover any
@@ -89,7 +89,7 @@ export function MealPlanningHub({ template }: { template?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.ready]);
 
-  const days = computeTripDays(trip.stops);
+  const days = computeTripDays(trip.mealStops);
   // Phase 2e-d: while the engine-backed schedule is loading, or the fetch
   // failed outright (result is null), `scheduleReady` stays false and
   // `mealSchedule()` returns null for every meal — never a false conflict
@@ -98,7 +98,7 @@ export function MealPlanningHub({ template }: { template?: string }) {
   // not-yet-loaded) is a distinct, legitimate case handled inside
   // describeMealSchedule/mealScheduleConflict themselves.
   const scheduleReady = !scheduleLoading && Boolean(schedule);
-  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.stops, schedule!.stays) : [];
+  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.mealStops, schedule!.stays) : [];
   const mealSchedule = (meal: MealInstance) => (scheduleReady ? describeMealSchedule(meal, daySchedule) : null);
   const confirmedConflicts = meals ? meals.filter((m) => m.status === "confirmed" && mealSchedule(m)?.conflict) : [];
 
@@ -119,7 +119,7 @@ export function MealPlanningHub({ template }: { template?: string }) {
           <UtensilsCrossed size={22} className="text-navy/40" />
           <p className="font-heading text-base font-semibold text-navy">No days to plan meals for yet.</p>
           <p className="max-w-sm font-body text-sm text-text-grey">
-            Add a destination with at least one night in the Destinations step to start planning meals.
+            Add a destination in the Destinations step to start planning meals.
           </p>
         </div>
       </div>

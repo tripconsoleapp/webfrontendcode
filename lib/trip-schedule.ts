@@ -88,6 +88,10 @@ export interface TripScheduleStopInput {
   /** Undefined is treated as "estimate" (true) — the conservative default,
    *  matching how the Add Destination drawer itself restores this field. */
   visitMinutesIsEstimate?: boolean;
+  /** "HH:MM" — something is planned here until this time on the day of the
+   *  visit (lunch, an activity), so the group doesn't leave before it. Only
+   *  ever lengthens a visit, and only for a stop without an overnight stay. */
+  stayUntil?: string;
   overnight: boolean;
   nights: number;
 }
@@ -174,7 +178,7 @@ export interface ScheduledStop {
   departureTime: string | null;
   departureDate: string | null;
   /** The value actually used for scheduling — either the caller's own
-   *  `visitMinutes` or DEFAULT_VISIT_MINUTES. */
+   *  `visitMinutes` or DEFAULT_VISIT_MINUTES, lengthened by `stayUntil`. */
   visitMinutes: number;
   visitMinutesIsEstimate: boolean;
   travel: ScheduledStopTravel;
@@ -348,14 +352,13 @@ export function computeTripSchedule(input: TripScheduleInput): TripSchedule {
     const stop = stops[i];
     const warnings: string[] = [];
 
-    const visitMinutes = stop.visitMinutes ?? DEFAULT_VISIT_MINUTES;
+    let visitMinutes = stop.visitMinutes ?? DEFAULT_VISIT_MINUTES;
     const visitMinutesIsEstimate = stop.visitMinutes === undefined ? true : (stop.visitMinutesIsEstimate ?? true);
     if (stop.visitMinutes === undefined) {
       warnings.push(`No visit duration was set for ${stop.name} — using a default estimate of ${DEFAULT_VISIT_MINUTES} minutes.`);
     } else if (visitMinutesIsEstimate) {
       warnings.push(`Visit duration for ${stop.name} is an estimate, not a confirmed value.`);
     }
-    sumVisitMinutes += visitMinutes;
 
     const leg = roadLegs?.[i];
     const legAvailable = leg?.status === "ok";
@@ -374,6 +377,7 @@ export function computeTripSchedule(input: TripScheduleInput): TripSchedule {
     }
 
     if (cursor === null || !legAvailable) {
+      sumVisitMinutes += visitMinutes;
       // Either an earlier leg already broke the chain, or this one just
       // did — either way nothing downstream of it can be dated.
       cursor = null;
@@ -398,6 +402,10 @@ export function computeTripSchedule(input: TripScheduleInput): TripSchedule {
     }
 
     const arrival = advance(cursor, travel.durationMin ?? 0);
+    if (stop.stayUntil && !stop.overnight) {
+      visitMinutes = Math.max(visitMinutes, toMinutes(stop.stayUntil) - arrival.minutesOfDay);
+    }
+    sumVisitMinutes += visitMinutes;
     const visitEnd = advance(arrival, visitMinutes);
     // `date` is deliberately the arrival date (which day the traveler
     // reaches this stop), not the visit-end date — a long visit can start

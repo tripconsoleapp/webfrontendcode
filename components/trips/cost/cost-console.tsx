@@ -76,7 +76,7 @@ export function CostConsole({ tripId }: { tripId: string }) {
       <div>
         <p className="font-body text-sm font-semibold uppercase tracking-wide text-orange">{record.reference} &middot; Cost Console</p>
         <h1 className="mt-1 font-heading text-2xl font-bold text-navy">{trip.tripName || "Trip Cost"}</h1>
-        <p className="mt-1 font-body text-sm text-text-grey">{trip.passengerCount} travelers &middot; {trip.stops.length} destination{trip.stops.length === 1 ? "" : "s"}</p>
+        <p className="mt-1 font-body text-sm text-text-grey">{trip.passengerCount} travelers &middot; {trip.activityStops.length} destination{trip.activityStops.length === 1 ? "" : "s"}</p>
       </div>
 
       {delta !== 0 && (

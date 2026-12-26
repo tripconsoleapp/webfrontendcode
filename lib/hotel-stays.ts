@@ -2,9 +2,10 @@ import {
   DestinationStay,
   DestinationStopSummary,
   RoomSelectionItem,
+  ServicesDraft,
 } from "./listing-draft";
-import { computeTripSchedule, TripScheduleStopInput } from "./trip-schedule";
-import { buildCatalogFallbackLeg, buildRoadLegsForItinerary } from "./itinerary";
+import { computeTripSchedule, TripScheduleInput, TripScheduleStopInput } from "./trip-schedule";
+import { buildCatalogFallbackLeg, buildRoadLegsForItinerary, scheduleAroundPlans } from "./itinerary";
 import type { RouteLeg } from "./routing";
 
 // Parses in explicit LOCAL midnight (never UTC) and formats back from local
@@ -80,6 +81,8 @@ export interface HotelStaySchedule {
   checkOut: string;
   estimated: boolean;
   warnings: string[];
+  /** "HH:MM" on the `checkIn` day; absent when it isn't known. */
+  arrivalTime?: string;
 }
 
 export interface HotelScheduleResult {
@@ -109,6 +112,9 @@ export interface HotelScheduleInput {
   startLocationName: string;
   startLocationLat?: number;
   startLocationLng?: number;
+  /** Meals and activities already planned — they lengthen a day visit, so
+   *  they move the arrival at the stops after it. */
+  services?: Pick<ServicesDraft, "restaurant" | "activities">;
   signal?: AbortSignal;
 }
 
@@ -144,16 +150,21 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
     startLocationName,
     startLocationLat,
     startLocationLng,
+    services,
     signal,
   } = input;
 
   const overnightStops = allStops.filter((s) => s.nights > 0);
-  if (overnightStops.length === 0) return { status: "ok", stays: [], warnings: [] };
+  // A route with only day visits has no stays, but Meals and Activities still
+  // need the date of each visit: those come back with 0 nights, checking in
+  // and out on the same day.
+  const datedStops = overnightStops.length > 0 ? overnightStops : allStops;
+  if (datedStops.length === 0) return { status: "ok", stays: [], warnings: [] };
 
   if (!tripStartDate) {
     return {
       status: "unavailable",
-      stays: computeStayDates(overnightStops, new Date().toISOString().slice(0, 10)).map((s) => ({
+      stays: computeStayDates(datedStops, new Date().toISOString().slice(0, 10)).map((s) => ({
         ...s,
         estimated: true,
         warnings: ["Trip start date isn't set yet — this date is a placeholder, not a schedule."],
@@ -187,7 +198,7 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
     nights: s.nights,
   }));
 
-  const schedule = computeTripSchedule({
+  const scheduleInput: TripScheduleInput = {
     startLocation: { id: startLocationId, name: startLocationName || "the starting point" },
     tripStartDate,
     tripEndDate,
@@ -196,13 +207,14 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
     stops: scheduleStops,
     roadLegs: effectiveRoadLegs,
     // returnLeg intentionally omitted — see doc comment above.
-  });
+  };
+  const schedule = services ? scheduleAroundPlans(scheduleInput, services) : computeTripSchedule(scheduleInput);
 
   const scheduledById = new Map(schedule.stops.map((s) => [s.id, s]));
-  const naiveById = new Map(computeStayDates(overnightStops, tripStartDate).map((s) => [s.destinationId, s]));
+  const naiveById = new Map(computeStayDates(datedStops, tripStartDate).map((s) => [s.destinationId, s]));
 
   let anyEstimated = false;
-  const stays: HotelStaySchedule[] = overnightStops.map((stop) => {
+  const stays: HotelStaySchedule[] = datedStops.map((stop) => {
     const scheduled = scheduledById.get(stop.id);
     const indexInAllStops = allStops.findIndex((s) => s.id === stop.id);
     const legIsEstimate = indexInAllStops < 0 || estimateFlags[indexInAllStops];
@@ -217,6 +229,7 @@ export async function computeHotelStayDates(input: HotelScheduleInput): Promise<
         checkOut: scheduled.departureDate,
         estimated: legIsEstimate,
         warnings: scheduled.warnings,
+        arrivalTime: scheduled.arrivalTime ?? undefined,
       };
     }
 

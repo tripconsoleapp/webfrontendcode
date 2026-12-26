@@ -51,7 +51,7 @@ export function MealReview({ mealKey: key, template }: { mealKey: string; templa
   }
 
   const scheduleReady = !scheduleLoading && Boolean(schedule);
-  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.stops, schedule!.stays) : [];
+  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.mealStops, schedule!.stays) : [];
   const scheduleMeta = scheduleReady ? describeMealSchedule(meal, daySchedule) : null;
 
   const isGroup = meal.planningMode === "group";

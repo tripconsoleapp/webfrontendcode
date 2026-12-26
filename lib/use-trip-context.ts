@@ -7,6 +7,7 @@ import {
   getBasicsSummary,
   getDestinationsSummary,
 } from "./listing-draft";
+import { mealDayStops } from "./meal-plan";
 import { formatDateRange } from "./mock-trips";
 
 export interface TripContext {
@@ -45,6 +46,11 @@ export interface TripContext {
    *  accommodation/meal/activity planning still only applies to overnight
    *  stops. Same underlying array as `stops`, just unfiltered. */
   allStops: DestinationStopSummary[];
+  /** Where activities can be planned: the overnight stops, or every stop
+   *  when the route has none (a one-day trip). */
+  activityStops: DestinationStopSummary[];
+  /** The stops behind the meal days — see `mealDayStops`. */
+  mealStops: DestinationStopSummary[];
   startLocationId: string;
   startLocationName: string;
   /** Optional and additive (Phase C.1) — undefined for an older draft or a
@@ -72,6 +78,8 @@ const EMPTY: TripContext = {
   routeLabel: "",
   stops: [],
   allStops: [],
+  activityStops: [],
+  mealStops: [],
   startLocationId: "",
   startLocationName: "",
   startLocationLat: undefined,
@@ -87,6 +95,8 @@ export function useTripContext(): TripContext {
   useEffect(() => {
     const basics = getBasicsSummary();
     const destinations = getDestinationsSummary();
+    const allStops = destinations?.stops ?? [];
+    const overnightStops = allStops.filter((s) => s.nights > 0);
     setContext({
       tripName: basics?.tripName ?? "",
       passengerCount: basics?.participantCount ?? 0,
@@ -101,8 +111,10 @@ export function useTripContext(): TripContext {
           ? formatDateRange(basics.startDate, basics.endDate)
           : "",
       routeLabel: destinations?.routeLabel ?? "",
-      stops: (destinations?.stops ?? []).filter((s) => s.nights > 0),
-      allStops: destinations?.stops ?? [],
+      stops: overnightStops,
+      allStops,
+      activityStops: overnightStops.length > 0 ? overnightStops : allStops,
+      mealStops: mealDayStops(allStops),
       startLocationId: destinations?.startLocationId ?? "",
       startLocationName: destinations?.startLocationName ?? "",
       startLocationLat: destinations?.startLocationLat,
