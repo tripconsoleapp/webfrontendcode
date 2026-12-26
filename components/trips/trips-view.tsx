@@ -5,9 +5,19 @@ import { Ticket } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { TripCard } from "@/components/trips/trip-card";
 import { TripsEmptyState } from "@/components/trips/trips-empty-state";
+import { SubmittedTripsError } from "@/components/trips/submitted-trips-error";
 import { getTripStats, groupTripRows, GROUP_STATE_LABELS, type PlanTripRow } from "@/lib/plan/trips";
 
-export function TripsView({ trips }: { trips: PlanTripRow[] }) {
+export function TripsView({
+  trips,
+  loading = false,
+  onRetry,
+}: {
+  trips: PlanTripRow[];
+  loading?: boolean;
+  /** Set when the submitted trips couldn't be loaded. */
+  onRetry?: () => void;
+}) {
   const stats = getTripStats(trips);
   const groups = groupTripRows(trips);
 
@@ -28,6 +38,8 @@ export function TripsView({ trips }: { trips: PlanTripRow[] }) {
         </div>
       </div>
 
+      {onRetry && <SubmittedTripsError onRetry={onRetry} />}
+
       {trips.length > 0 && (
         <p className="font-body text-sm text-text-grey tabular-nums">
           {stats.total} {stats.total === 1 ? "trip" : "trips"} · {stats.upcoming} upcoming · {stats.pendingPayments}{" "}
@@ -35,7 +47,9 @@ export function TripsView({ trips }: { trips: PlanTripRow[] }) {
         </p>
       )}
 
-      {groups.length === 0 ? (
+      {groups.length === 0 && loading ? (
+        <div className="h-40 animate-pulse rounded-2xl bg-navy/[0.04]" aria-label="Loading your trips" />
+      ) : groups.length === 0 ? (
         <TripsEmptyState />
       ) : (
         <div className="flex flex-col gap-8">
