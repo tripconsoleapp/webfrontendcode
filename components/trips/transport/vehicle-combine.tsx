@@ -7,6 +7,8 @@ import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion
 import { X } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import { VEHICLE_LISTINGS, getVehicleType } from "@/lib/mock-vehicle-catalog";
+import { useVehicleFares } from "@/lib/backend-vehicle-fares";
+import { VehicleFareNote } from "./vehicle-fare-note";
 import {
   ServicesDraft,
   VehicleSelectionItem,
@@ -24,6 +26,7 @@ export function VehicleCombine({ template }: { template?: string }) {
   const shouldReduce = useReducedMotion();
   const { passengerCount, ready } = useTripContext();
   const [draft, setDraft] = useState<ServicesDraft | null>(null);
+  const fares = useVehicleFares();
 
   useEffect(() => {
     setDraft(getServicesDraft());
@@ -130,6 +133,9 @@ export function VehicleCombine({ template }: { template?: string }) {
         <p className="font-body text-sm font-semibold text-navy">
           Select your next vehicle
         </p>
+        <div className="mt-2">
+          <VehicleFareNote fares={fares} />
+        </div>
         <motion.div
           initial="hidden"
           animate="show"
@@ -149,7 +155,8 @@ export function VehicleCombine({ template }: { template?: string }) {
                     name: listingType?.name ?? "Vehicle",
                     capacity: listing.capacity,
                     provider: listing.operator,
-                    price: listing.price,
+                    price: fares.priceOf(listing),
+                    routeKm: fares.hasFare(listing.id) ? (fares.routeKm ?? undefined) : undefined,
                     source: listing.source,
                     ac: listing.ac,
                     rating: listing.rating,
@@ -168,7 +175,7 @@ export function VehicleCombine({ template }: { template?: string }) {
                   <p className="truncate font-body text-xs text-text-grey">{listing.operator}</p>
                 </div>
                 <span className="shrink-0 font-body text-sm font-semibold text-navy">
-                  {formatCurrency(listing.price)}
+                  {formatCurrency(fares.priceOf(listing))}
                 </span>
               </motion.button>
             );

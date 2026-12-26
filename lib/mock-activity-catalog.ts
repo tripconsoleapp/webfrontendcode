@@ -12,6 +12,9 @@
  * `lib/kerala-locations.ts`.
  */
 
+import { MORE_PLACES, type PlaceImage } from "./more-places";
+import { findBackendListing } from "./backend-listing-cache";
+
 export type ActivityCategory =
   | "Adventure"
   | "Nature"
@@ -3044,6 +3047,8 @@ export const ACTIVITIES: Activity[] = [
     difficulty: "Easy",
     cancellationPolicy: "Free cancellation up to 24 hours before start time.",
   },
+  ...moreActivities(),
+  ...themeActivities(),
 ];
 
 export const HIDDEN_GEMS: HiddenGem[] = [
@@ -3193,12 +3198,63 @@ export const HIDDEN_GEMS: HiddenGem[] = [
   },
 ];
 
+// ---------- Six more destinations (lib/more-places.ts) ----------
+/** A few wellness and food experiences, so Ayurveda and food-trail trips
+ *  (lib/trip-themes.ts) have matching activities in their places. */
+function themeActivities(): Activity[] {
+  const base = { galleryImages: [IMG.localFood], pricingType: "per_person" as const, difficulty: "Easy" as const, cancellationPolicy: "Free cancellation up to 24 hours before start time." };
+  type Spec = Pick<Activity, "id" | "destinationId" | "name" | "category" | "heroImage" | "rating" | "reviewCount" | "durationHours" | "capacity" | "unitPrice" | "location" | "lat" | "lng" | "description" | "highlights" | "included" | "excluded" | "meetingPoint" | "timesAvailable">;
+  const specs: Spec[] = [
+    { id: "disc-varkala-sunrise-yoga", destinationId: "disc-varkala", name: "Sunrise Cliff Yoga and Meditation", category: "Culture", heroImage: IMG.kozhikodeBeach, rating: 4.7, reviewCount: 112, durationHours: 1.5, capacity: 25, unitPrice: 600, location: "Varkala · North Cliff", lat: 8.7395, lng: 76.7040, description: "A gentle hatha yoga class and guided meditation on a cliff-top deck as the sun comes up over the sea.", highlights: ["Certified yoga teacher", "Mats provided", "Herbal tea after class"], included: ["Yoga mat", "Instructor", "Herbal tea"], excluded: ["Transport"], meetingPoint: "North Cliff yoga deck", timesAvailable: ["06:00"] },
+    { id: "disc-varkala-ayurveda-massage", destinationId: "disc-varkala", name: "Ayurveda Abhyanga Massage", category: "Culture", heroImage: IMG.heritageWalk, rating: 4.6, reviewCount: 87, durationHours: 1.5, capacity: 12, unitPrice: 2200, location: "Varkala · Temple Junction", lat: 8.7330, lng: 76.7105, description: "A traditional full-body Ayurveda oil massage at a certified wellness centre, followed by a herbal steam bath.", highlights: ["Certified therapists", "Herbal steam bath", "Separate rooms for men and women"], included: ["Massage", "Steam bath"], excluded: ["Consultation", "Transport"], meetingPoint: "Ayurveda wellness centre, Temple Junction", timesAvailable: ["09:00", "11:00", "15:00"] },
+    { id: "disc-kumarakom-ayurveda-wellness", destinationId: "disc-kumarakom", name: "Lakeside Ayurveda Wellness Session", category: "Culture", heroImage: IMG.kumarakomBackwater, rating: 4.7, reviewCount: 95, durationHours: 2, capacity: 16, unitPrice: 2800, location: "Kumarakom · Vembanad Lake", lat: 9.6160, lng: 76.4290, description: "A doctor's short consultation, an Ayurveda massage and a yoga stretch by Vembanad Lake.", highlights: ["Ayurveda doctor consult", "Abhyanga massage", "Lakeside yoga"], included: ["Consultation", "Massage", "Yoga"], excluded: ["Transport"], meetingPoint: "Lakeside wellness centre", timesAvailable: ["08:00", "15:00"] },
+    { id: "disc-palakkad-ayurveda-village", destinationId: "disc-palakkad", name: "Ayurveda Village and Herb Garden Visit", category: "Culture", heroImage: IMG.goldenTerrace, rating: 4.5, reviewCount: 58, durationHours: 3, capacity: 30, unitPrice: 700, location: "Palakkad · Kollengode", lat: 10.6128, lng: 76.6930, description: "Visit a traditional Ayurveda vaidyasala, walk its medicinal herb garden and see how oils are prepared.", highlights: ["Medicinal herb garden", "Oil preparation demo", "Short yoga session"], included: ["Guide", "Herbal drink"], excluded: ["Treatments", "Transport"], meetingPoint: "Vaidyasala gate, Kollengode", timesAvailable: ["09:30", "14:30"] },
+    { id: "disc-thrissur-ayurveda-wellness", destinationId: "disc-thrissur", name: "Ayurveda Wellness Morning", category: "Culture", heroImage: IMG.heritageWalk, rating: 4.5, reviewCount: 49, durationHours: 2, capacity: 15, unitPrice: 1900, location: "Thrissur · Ollur", lat: 10.4810, lng: 76.2350, description: "A yoga and pranayama class, then a relaxing Ayurveda head and shoulder massage at a heritage vaidyasala.", highlights: ["Yoga and pranayama", "Ayurveda massage", "Heritage vaidyasala"], included: ["Yoga", "Massage"], excluded: ["Transport"], meetingPoint: "Vaidyasala, Ollur", timesAvailable: ["07:00"] },
+    { id: "disc-thrissur-sadya-cooking", destinationId: "disc-thrissur", name: "Kerala Sadya Cooking Class", category: "Culture", heroImage: IMG.localFood, rating: 4.6, reviewCount: 64, durationHours: 3, capacity: 20, unitPrice: 1200, location: "Thrissur · Round", lat: 10.5240, lng: 76.2140, description: "Cook four sadya dishes with a local family and eat them on a banana leaf.", highlights: ["Four sadya dishes", "Banana-leaf lunch", "Recipe cards"], included: ["Ingredients", "Lunch"], excluded: ["Transport"], meetingPoint: "Family home near Swaraj Round", timesAvailable: ["10:00"] },
+    { id: "disc-kozhikode-malabar-food-walk", destinationId: "disc-kozhikode", name: "Malabar Food Walk on SM Street", category: "Tours", heroImage: IMG.localFood, rating: 4.7, reviewCount: 140, durationHours: 2.5, capacity: 20, unitPrice: 900, location: "Kozhikode · SM Street", lat: 11.2510, lng: 75.7800, description: "Taste Kozhikode halwa, biryani and Malabar snacks on a guided walk through Mittai Theruvu.", highlights: ["Kozhikode halwa", "Malabar biryani", "Street food stops"], included: ["Guide", "All tastings"], excluded: ["Transport"], meetingPoint: "SM Street entrance", timesAvailable: ["17:00"] },
+    { id: "disc-kannur-malabar-cooking", destinationId: "disc-kannur", name: "Malabar Home Cooking Class", category: "Culture", heroImage: IMG.localFood, rating: 4.6, reviewCount: 52, durationHours: 3, capacity: 16, unitPrice: 1100, location: "Kannur · Thalassery road", lat: 11.8700, lng: 75.3700, description: "Learn Thalassery biryani and Malabar snacks in a family kitchen, then sit down for the meal.", highlights: ["Thalassery biryani", "Malabar snacks", "Family kitchen"], included: ["Ingredients", "Meal"], excluded: ["Transport"], meetingPoint: "Family home, Thalassery road", timesAvailable: ["10:30"] },
+  ];
+  return specs.map((s) => ({ ...base, ...s }));
+}
+
+function moreActivities(): Activity[] {
+  const image: Record<PlaceImage, string> = { beach: IMG.kozhikodeBeach, hill: IMG.mountainSunrise, forest: IMG.nilamburForest, heritage: IMG.heritageWalk, town: IMG.heritageWalk, lake: IMG.backwaterBoat, pool: IMG.backwaterBoat };
+  return MORE_PLACES.flatMap((place) =>
+    place.activities.map((a): Activity => ({
+      id: `${place.id}-${a.slug.replace(/^[a-z]+-/, "")}`,
+      destinationId: place.id,
+      name: a.name,
+      category: a.category,
+      heroImage: image[a.image],
+      galleryImages: [IMG.localFood],
+      rating: a.rating,
+      reviewCount: a.reviews,
+      durationHours: a.durationHours,
+      capacity: a.capacity,
+      pricingType: a.pricing,
+      unitPrice: a.price,
+      location: a.area,
+      lat: a.lat,
+      lng: a.lng,
+      description: a.description,
+      highlights: a.highlights,
+      included: a.included,
+      excluded: a.excluded,
+      meetingPoint: a.meetingPoint,
+      timesAvailable: a.times,
+      difficulty: a.difficulty,
+      cancellationPolicy: "Free cancellation up to 24 hours before start time.",
+    }))
+  );
+}
+
 export function getActivitiesForDestination(destinationId: string) {
   return ACTIVITIES.filter((a) => a.destinationId === destinationId);
 }
 
+/** A sample listing, or one the planner loaded from the backend this session. */
 export function getActivity(id: string) {
-  return ACTIVITIES.find((a) => a.id === id);
+  return ACTIVITIES.find((a) => a.id === id) ?? findBackendListing("activity", id);
 }
 
 export function getHiddenGemsForDestination(destinationId: string) {

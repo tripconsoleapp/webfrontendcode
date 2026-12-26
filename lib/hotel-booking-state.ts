@@ -14,6 +14,7 @@
  */
 
 import type { GuestDetails, HotelSearchCriteria, MockBooking, MockPaymentMethod } from "./hotel-booking-api";
+import { recordInboxBooking } from "./demo-inbox";
 
 const DRAFT_KEY = "tripconsole:hotel-booking-draft";
 const BOOKINGS_KEY = "tripconsole:hotel-bookings-mock";
@@ -97,6 +98,18 @@ function readAllBookings(): Record<string, MockBooking> {
 }
 
 export function saveMockBooking(booking: MockBooking) {
+  if (booking.status === "CONFIRMED")
+    recordInboxBooking({
+      reference: booking.bookingReference,
+      kind: "hotel",
+      title: `${booking.hotelName} · ${booking.roomName}`,
+      location: booking.hotelLocation,
+      serviceDate: booking.checkIn,
+      customer: `${booking.guest.firstName} ${booking.guest.lastName}`.trim(),
+      contact: booking.guest.phone || booking.guest.email,
+      quantity: `${booking.roomCount} room${booking.roomCount === 1 ? "" : "s"} · ${booking.nights} night${booking.nights === 1 ? "" : "s"}`,
+      amount: booking.pricing.totalAmount,
+    });
   if (typeof window === "undefined") return;
   try {
     const all = readAllBookings();

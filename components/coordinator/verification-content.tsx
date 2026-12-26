@@ -9,6 +9,7 @@ import { CoordinatorShell } from "@/components/layout/coordinator/coordinator-sh
 import { useCoordinatorOnboardingState } from "@/lib/use-coordinator-onboarding-state";
 import {
   CoordinatorOnboardingState,
+  sendCoordinatorInboxRequest,
   setCoordinatorVerificationLevel,
   COORDINATOR_LADDER_STEPS,
   COORDINATOR_LADDER_INDEX,
@@ -144,6 +145,7 @@ export function VerificationContent() {
 
   function handleFileSubmit(slotId: string, category: (typeof LEVEL1_SLOTS)[number]["category"], file: { fileName: string; fileType: string; fileSizeBytes: number; expiryDate?: string }) {
     const next = submitFileRequirement({ slotId, category, ...file });
+    sendCoordinatorInboxRequest();
     setRequirements(next);
     const slot = [...LEVEL1_SLOTS, ...LEVEL2_SLOTS].find((s) => s.id === slotId);
     setSuccessMessage(`${slot?.name ?? "Document"} submitted. It's now awaiting review.`);
@@ -151,6 +153,7 @@ export function VerificationContent() {
 
   function handleFormSubmit(slotId: string, category: (typeof LEVEL1_SLOTS)[number]["category"]) {
     const next = submitFormRequirement(slotId, category);
+    sendCoordinatorInboxRequest();
     setRequirements(next);
     const slot = LEVEL1_SLOTS.find((s) => s.id === slotId);
     setSuccessMessage(`${slot?.name ?? "Details"} submitted. They're now awaiting review.`);

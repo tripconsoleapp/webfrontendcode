@@ -143,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Access token lives in a ref (not just state) so authedFetch's retry
   // logic always reads the latest value, even mid-render.
   const accessTokenRef = useRef<string | null>(null);
+  const refreshInFlightRef = useRef<Promise<string | null> | null>(null);
 
   const clearSession = useCallback(() => {
     accessTokenRef.current = null;
@@ -183,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Attempts a silent refresh using the stored refresh token. Returns the
    *  new access token on success, or null (and clears the session) on
    *  failure. Never throws. */
-  const refreshSession = useCallback(async (): Promise<string | null> => {
+  const runRefresh = useCallback(async (): Promise<string | null> => {
     const storedRefreshToken = readStoredRefreshToken();
     if (!storedRefreshToken) {
       clearSession();
@@ -211,6 +212,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
   }, [applyTokens, clearSession]);
+
+  /** One refresh at a time: callers that arrive while one is running share its
+   *  result. The backend replaces the refresh token on every use and treats a
+   *  second use of the old one as theft, ending the session, so two at once
+   *  (several requests hitting a 401 together, or React running the mount
+   *  effect twice in development) could log the user out. */
+  const refreshSession = useCallback((): Promise<string | null> => {
+    refreshInFlightRef.current ??= runRefresh().finally(() => {
+      refreshInFlightRef.current = null;
+    });
+    return refreshInFlightRef.current;
+  }, [runRefresh]);
 
   const authedFetch = useCallback(
     async <T,>(path: string, options: ApiFetchOptions = {}): Promise<T> => {

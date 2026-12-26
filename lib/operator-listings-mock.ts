@@ -27,7 +27,8 @@
  * working unchanged.
  */
 
-import { BusinessType, OperatorFormalVerificationLevel } from "./operator-onboarding";
+import { BUSINESS_TYPE_OPTIONS, BusinessType, OperatorFormalVerificationLevel, getOperatorOnboarding } from "./operator-onboarding";
+import { getInboxRequest, submitInboxRequest } from "./demo-inbox";
 
 // ---------------------------------------------------------------------
 // Category-specific details — Phase 4 (Add Listing).
@@ -260,7 +261,7 @@ function writePersistedListings(listings: OperatorListing[]) {
  *  listing creation isn't built yet. */
 export function getOperatorListings(demo: boolean): OperatorListing[] {
   const persisted = readPersistedListings();
-  if (persisted) return persisted;
+  if (persisted) return applyAdminDecisions(persisted);
   if (!demo) return [];
   writePersistedListings(SEED_LISTINGS);
   return SEED_LISTINGS;
@@ -275,6 +276,8 @@ export function updateListing(id: string, patch: Partial<OperatorListing>): Oper
   const current = getOperatorListings(false);
   const next = current.map((l) => (l.id === id ? { ...l, ...patch, updatedAt: new Date().toISOString().slice(0, 10) } : l));
   writePersistedListings(next);
+  const updated = next.find((l) => l.id === id);
+  if (updated?.status === "pending_review") sendListingInboxRequest(updated);
   return next;
 }
 
@@ -319,6 +322,7 @@ export function createListing(input: {
   };
   const next = [newListing, ...current];
   writePersistedListings(next);
+  sendListingInboxRequest(newListing);
   return next;
 }
 
@@ -440,4 +444,43 @@ export function getListingPrimaryPrice(listing: Pick<OperatorListing, "category"
     return `${formatInr(details.pricePerPerson)} / person`;
   }
   return null;
+}
+
+// ─── Demo inbox (lib/demo-inbox.ts) ─────────────────────────────────────
+// A listing submitted for review goes to the Admin Panel's Services page;
+// the admin's approval or rejection comes back here.
+
+function sendListingInboxRequest(listing: OperatorListing) {
+  const operator = getOperatorOnboarding();
+  const category = BUSINESS_TYPE_OPTIONS.find((o) => o.id === listing.category)?.label ?? listing.category;
+  submitInboxRequest({
+    id: `listing:${listing.id}`,
+    kind: "listing",
+    title: listing.name,
+    subtitle: `${category} · ${listing.location}`,
+    details: [
+      ["Operator", operator?.business.businessName || "—"],
+      ["Category", category],
+      ["Location", listing.location],
+      ["Availability", listing.availability],
+    ],
+    documents: [],
+  });
+}
+
+/** Applies admin decisions to listings still waiting for review. */
+function applyAdminDecisions(listings: OperatorListing[]): OperatorListing[] {
+  let changed = false;
+  const next = listings.map((l) => {
+    if (l.status !== "pending_review") return l;
+    const request = getInboxRequest(`listing:${l.id}`);
+    if (!request || request.status === "pending") return l;
+    const decision = request.history[request.history.length - 1];
+    changed = true;
+    return request.status === "approved"
+      ? { ...l, status: "approved" as const, rejectionReason: undefined }
+      : { ...l, status: "rejected" as const, rejectionReason: decision?.reason };
+  });
+  if (changed) writePersistedListings(next);
+  return next;
 }

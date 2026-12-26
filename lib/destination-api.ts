@@ -10,6 +10,7 @@
  * them and their behavior is unchanged.
  */
 
+import { DISCOVERY_DESTINATIONS } from "@/lib/discovery-data";
 import type { ApiFetchOptions } from "@/lib/api-client";
 import type { DestinationStop } from "@/components/trips/itinerary-stop-card";
 import { findCanonicalDestinationByName } from "@/lib/destination-resolution";
@@ -38,7 +39,15 @@ export interface BackendDestination {
  *  matches the "alleppey" catalog entry) via lib/destination-resolution.ts,
  *  so a resumed trip doesn't lose the id resolution it had before reload. */
 function findCatalogLocationByName(name: string) {
-  return findCanonicalDestinationByName(name);
+  const canonical = findCanonicalDestinationByName(name);
+  if (canonical) return canonical;
+  // Places added from Discovery or a theme (Varkala, Vagamon, Thekkady…)
+  // aren't in KERALA_LOCATIONS, but their hotels, restaurants and
+  // activities are filed under the Discovery id, so map back to it rather
+  // than to the backend row id, which no catalog knows.
+  const key = name.trim().toLowerCase();
+  const discovery = DISCOVERY_DESTINATIONS.find((d) => d.name.toLowerCase() === key);
+  return discovery ? { id: discovery.id, district: discovery.district, x: 0, y: 0, lat: discovery.lat, lng: discovery.lng } : undefined;
 }
 
 /** CreateTripDestinationDto has no `nights` field — only `stayDurationHours`.

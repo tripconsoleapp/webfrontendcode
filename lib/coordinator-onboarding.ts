@@ -1,5 +1,8 @@
 "use client";
 
+import { getInboxRequest, submitInboxRequest } from "./demo-inbox";
+import { ALL_SLOTS, getVerificationRecords, inboxCopyKey, isLevel1Complete, isLevel2Complete } from "./coordinator-verification-mock";
+
 /**
  * Field Coordinator onboarding — Phase 9. Same self-contained,
  * sessionStorage-backed "frontend-only mock, swap later" pattern already
@@ -164,7 +167,54 @@ export function getOrCreateCoordinatorOnboarding(accountEmail?: string, accountP
 }
 
 export function getCoordinatorOnboarding(): CoordinatorOnboardingState | null {
-  return readState();
+  return applyAdminLevel(readState());
+}
+
+// ─── Demo inbox (lib/demo-inbox.ts) ─────────────────────────────────────
+// The Admin Panel decides this Coordinator's registration and documents.
+
+/** Sends (or refreshes) this browser's Coordinator registration in the
+ *  admin's verification queue. Does nothing before onboarding is done. */
+export function sendCoordinatorInboxRequest() {
+  const state = readState();
+  if (!state || state.step !== "complete") return;
+  const records = getVerificationRecords();
+  const languages = [...state.preferences.languages, state.preferences.otherLanguage].filter(Boolean);
+  submitInboxRequest({
+    id: "coordinator",
+    kind: "coordinator",
+    title: state.personal.fullName,
+    subtitle: ["Field Coordinator", state.personal.city].filter(Boolean).join(" · "),
+    submittedAt: state.completedAt ?? undefined,
+    details: [
+      ["Contact person", state.personal.fullName],
+      ["City", state.personal.city],
+      ["Phone", state.personal.phone],
+      ["Email", state.accountEmail ?? "—"],
+      ["Languages", languages.join(", ") || "—"],
+      ["School trips", state.preferences.willingForSchoolTrips === null ? "—" : state.preferences.willingForSchoolTrips ? "Yes" : "No"],
+    ],
+    documents: ALL_SLOTS.filter((slot) => slot.level === 1 || records.some((r) => r.slotId === slot.id)).map((slot) => {
+      const r = records.find((x) => x.slotId === slot.id);
+      if (!r || r.status === "not_submitted") return { key: slot.id, name: slot.name, required: slot.level === 1, submittedAt: "", status: "missing" as const };
+      const status = r.status === "approved" ? "approved" : r.status === "rejected" ? "rejected" : "submitted";
+      return { key: slot.id, name: slot.name, required: slot.level === 1, submittedAt: inboxCopyKey(r), status, reason: r.rejectionReason };
+    }),
+  });
+}
+
+/** An admin approval raises the level the documents support: Basic once
+ *  every Level 1 requirement is approved, Full once Level 2 is too. */
+function applyAdminLevel(state: CoordinatorOnboardingState | null): CoordinatorOnboardingState | null {
+  if (!state || state.verificationStatus === "fully_verified") return state;
+  if (getInboxRequest("coordinator")?.status !== "approved") return state;
+  const records = getVerificationRecords();
+  if (!isLevel1Complete(records)) return state;
+  const level = isLevel2Complete(records) ? "fully_verified" : "basic_verified";
+  if (level === state.verificationStatus) return state;
+  const next = { ...state, verificationStatus: level } as CoordinatorOnboardingState;
+  writeState(next);
+  return next;
 }
 
 export function saveCoordinatorOnboarding(state: CoordinatorOnboardingState) {

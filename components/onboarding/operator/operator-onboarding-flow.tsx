@@ -18,6 +18,7 @@ import {
   verifyDemoOtp,
   completeOperatorOnboarding,
 } from "@/lib/operator-onboarding";
+import { sendOperatorInboxRequest } from "@/lib/operator-verification-mock";
 
 const STEP_INDEX: Record<OperatorOnboardingState["step"], number> = {
   business: 1,
@@ -98,6 +99,7 @@ export function OperatorOnboardingFlow() {
 
   function handleVerified() {
     const next = completeOperatorOnboarding(state!);
+    sendOperatorInboxRequest();
     clearPendingSignup();
     setState(next);
   }

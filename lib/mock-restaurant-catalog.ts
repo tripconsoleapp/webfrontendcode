@@ -9,6 +9,9 @@
  * built their route from in the Destinations step.
  */
 
+import { MORE_PLACES, type MenuStyle } from "./more-places";
+import { findBackendListing } from "./backend-listing-cache";
+
 export type MealType = "breakfast" | "lunch" | "dinner";
 export type DietType = "veg" | "non-veg" | "vegan" | "jain";
 export type PriceTier = "₹" | "₹₹" | "₹₹₹";
@@ -2384,7 +2387,43 @@ export const RESTAURANTS: Restaurant[] = [
     galleryImages: [IMG.southThali],
     menu: templeTownVegMenu(),
   },
+  ...moreRestaurants(),
 ];
+
+// ---------- Six more destinations (lib/more-places.ts) ----------
+function moreRestaurants(): Restaurant[] {
+  const menu: Record<MenuStyle, () => MenuCategory[]> = { southIndian: southIndianMenu, seafood: seafoodKeralaMenu, multiCuisine: multiCuisineMenu, cafe: cafeMenu, veg: templeTownVegMenu, syrian: syrianChristianMenu, malabar: malabarCuisineMenu };
+  const look: Record<MenuStyle, [string, string]> = {
+    southIndian: [IMG.southIndianInterior, IMG.dosa],
+    seafood: [IMG.seafoodInterior, IMG.seafood],
+    multiCuisine: [IMG.cozyInterior, IMG.curry],
+    cafe: [IMG.bakeryInterior, IMG.pastry],
+    veg: [IMG.southIndianInterior, IMG.southThali],
+    syrian: [IMG.cozyInterior, IMG.appamStew],
+    malabar: [IMG.cozyInterior, IMG.biryani],
+  };
+  return MORE_PLACES.flatMap((place) =>
+    place.restaurants.map((r): Restaurant => ({
+      id: `${r.slug}-${place.restaurantFlowId}`.replace(/-([a-z]+)-\1$/, "-$1"),
+      destinationId: place.id,
+      name: r.name,
+      cuisine: r.cuisine,
+      dietType: r.diet,
+      priceTier: r.priceTier,
+      rating: r.rating,
+      reviewCount: r.reviews,
+      capacity: r.capacity,
+      locationLabel: `${place.name} · ${r.area}`,
+      distanceFromCenterKm: r.km,
+      amenities: r.amenities,
+      mealTypes: r.meals,
+      description: r.description,
+      heroImage: look[r.menu][0],
+      galleryImages: [look[r.menu][1]],
+      menu: menu[r.menu](),
+    }))
+  );
+}
 
 export function getRestaurantsForDestination(destinationId: string, mealType?: MealType) {
   return RESTAURANTS.filter(
@@ -2392,8 +2431,9 @@ export function getRestaurantsForDestination(destinationId: string, mealType?: M
   );
 }
 
+/** A sample listing, or one the planner loaded from the backend this session. */
 export function getRestaurant(id: string) {
-  return RESTAURANTS.find((r) => r.id === id);
+  return RESTAURANTS.find((r) => r.id === id) ?? findBackendListing("restaurant", id);
 }
 
 export function findMenuItem(restaurant: Restaurant, itemId: string) {

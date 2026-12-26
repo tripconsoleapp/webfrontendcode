@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { motion, useReducedMotion, type Variants } from "motion/react";
-import { CarFront, Hotel, Ticket, Utensils } from "lucide-react";
+import { CarFront, Hotel, MapPin, Ticket, Utensils } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { PrimaryStartOption } from "@/components/trips/primary-start-option";
 import { SecondaryStartOption } from "@/components/trips/secondary-start-option";
@@ -93,6 +93,30 @@ export default function NewTripPage() {
             </motion.div>
 
             <motion.div variants={item} className="flex flex-col gap-4">
+              <SecondaryStartOption
+                title="Plan by Destination"
+                description="Already know where to go? Pick the places and we build the route."
+                ctaLabel="Choose Places"
+                href="/trips/create/loading?reset=1"
+                badge="Destinations"
+                visual={
+                  <div className="flex h-full w-full items-center justify-center bg-mint/30 text-navy">
+                    <MapPin size={24} />
+                  </div>
+                }
+              />
+              <SecondaryStartOption
+                title="Plan by Theme"
+                description="Ayurveda, wildlife, backwaters, beaches and more: we suggest the places."
+                ctaLabel="Pick a Theme"
+                href="/trips/new/theme"
+                badge="New"
+                visual={
+                  <div className="flex h-full w-full items-center justify-center bg-orange/15 text-2xl">
+                    <span aria-hidden>🌿</span>
+                  </div>
+                }
+              />
               {SECONDARY_OPTIONS.map((option) => (
                 <SecondaryStartOption
                   key={option.key}

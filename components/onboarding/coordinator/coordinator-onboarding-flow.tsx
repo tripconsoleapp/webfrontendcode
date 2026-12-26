@@ -20,6 +20,7 @@ import {
   issueDemoOtp,
   verifyDemoOtp,
   completeCoordinatorOnboarding,
+  sendCoordinatorInboxRequest,
 } from "@/lib/coordinator-onboarding";
 
 const STEP_INDEX: Record<CoordinatorOnboardingState["step"], number> = {
@@ -131,6 +132,7 @@ export function CoordinatorOnboardingFlow() {
 
   function handleComplete() {
     const next = completeCoordinatorOnboarding(state!);
+    sendCoordinatorInboxRequest();
     clearPendingSignup();
     setState(next);
   }
