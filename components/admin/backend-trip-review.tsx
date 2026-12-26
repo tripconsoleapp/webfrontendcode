@@ -129,7 +129,7 @@ function TripCard({ trip, session, onDone }: { trip: AdminTrip; session: AdminSe
     ["Travellers", `${trip.participantCount}${trip.staffCount ? ` + ${trip.staffCount} staff` : ""}`],
     ["Route", route],
     ["Services", services.join(", ") || "—"],
-    ["Backend cost snapshot", cost != null ? `${inr(cost)} (version ${trip.version})` : "—"],
+    ["Total with facilitation charge", cost != null ? `${inr(cost)} (version ${trip.version})` : "—"],
   ];
   return (
     <li className="rounded-2xl border border-navy/10 bg-white p-5" data-trip-id={trip.id}>

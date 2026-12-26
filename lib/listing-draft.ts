@@ -581,6 +581,8 @@ export interface CostSnapshot {
   createdAt: string;
   items: TripCostSnapshot;
   contingency: number;
+  /** Missing on snapshots saved before the charge was shown. */
+  facilitationCharge?: number;
   taxes: number;
   discounts: number;
   total: number;

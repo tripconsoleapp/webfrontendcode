@@ -10,6 +10,7 @@ import { useTripContext } from "@/lib/use-trip-context";
 import { PaymentAttempt, PaymentMethod, PaymentPlanType, TripRecord, getServicesDraft, getTripRecord, saveTripRecord } from "@/lib/listing-draft";
 import {
   computeTripPricing,
+  pricingDelta,
   createNotification,
   createPaymentPlan,
   currentCostSnapshot,
@@ -100,7 +101,7 @@ export function PaymentConsole({ tripId }: { tripId: string }) {
   // live estimate no longer matches what was approved, payment is blocked
   // entirely rather than silently charging an outdated amount.
   const livePricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
-  const snapshotStale = Boolean(snapshot && verificationApproved && paymentStatus !== "paid" && livePricing.total !== snapshot.total);
+  const snapshotStale = Boolean(snapshot && verificationApproved && paymentStatus !== "paid" && pricingDelta(livePricing, snapshot) !== 0);
   // A plan created against an older approved snapshot (e.g. a partial
   // payment was made, then the trip was edited and re-approved at a
   // different total) can never be reused — force a fresh plan choice

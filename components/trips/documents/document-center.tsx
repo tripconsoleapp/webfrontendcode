@@ -110,6 +110,7 @@ export function DocumentCenter({ tripId }: { tripId: string }) {
               `Accommodation: ${formatCurrency(snapshot.items.hotel)}`,
               `Meals: ${formatCurrency(snapshot.items.dining)}`,
               `Activities: ${formatCurrency(snapshot.items.activities)}`,
+              ...(snapshot.facilitationCharge ? [`Facilitation charge: ${formatCurrency(snapshot.facilitationCharge)}`] : []),
               `Total: ${formatCurrency(snapshot.total)}`,
               `Pricing basis: ${snapshot.pricingParticipantCount} participants`,
             ].join("\n")

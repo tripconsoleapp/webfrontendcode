@@ -73,10 +73,21 @@ export interface ContingencyRule {
 
 export const CONTINGENCY_RULE: ContingencyRule = { enabled: false, percentage: 5 };
 
+/** TripConsole's own charge, on top of the services. The backend adds the
+ *  same percentage to the trip it stores (platformFeePercent in its
+ *  trip-cost.service.ts), and payments use that total: keep them equal. */
+export const FACILITATION_CHARGE_PERCENT = 5;
+export const FACILITATION_CHARGE_LABEL = `Facilitation charge (${FACILITATION_CHARGE_PERCENT}%)`;
+
+export function facilitationCharge(servicesTotal: number): number {
+  return Math.round((servicesTotal * FACILITATION_CHARGE_PERCENT) / 100);
+}
+
 export interface TripPricing {
   serviceTotals: TripCostBreakdown;
   subtotal: number;
   contingency: number;
+  facilitationCharge: number;
   taxes: number;
   discounts: number;
   total: number;
@@ -94,12 +105,14 @@ export function computeTripPricing(
   const contingency = CONTINGENCY_RULE.enabled ? Math.round((subtotal * CONTINGENCY_RULE.percentage) / 100) : 0;
   const taxes = 0;
   const discounts = 0;
-  const total = subtotal + contingency + taxes - discounts;
+  const charge = facilitationCharge(subtotal + contingency);
+  const total = subtotal + contingency + charge + taxes - discounts;
   const pricingCount = pricingParticipantCount(participants.passengerCount, participants.participantBreakdown);
   return {
     serviceTotals,
     subtotal,
     contingency,
+    facilitationCharge: charge,
     taxes,
     discounts,
     total,
@@ -124,6 +137,7 @@ export function createCostSnapshot(pricing: TripPricing, existing: CostSnapshot[
     createdAt: new Date().toISOString(),
     items: pricing.serviceTotals,
     contingency: pricing.contingency,
+    facilitationCharge: pricing.facilitationCharge,
     taxes: pricing.taxes,
     discounts: pricing.discounts,
     total: pricing.total,
@@ -131,6 +145,13 @@ export function createCostSnapshot(pricing: TripPricing, existing: CostSnapshot[
     pricingParticipantCount: pricing.pricingParticipantCount,
     state: "current",
   };
+}
+
+/** How far the services' price has moved since the snapshot. Leaves the
+ *  facilitation charge out, so a snapshot saved before it was shown isn't
+ *  mistaken for a changed trip. */
+export function pricingDelta(pricing: TripPricing, snapshot: CostSnapshot): number {
+  return pricing.total - pricing.facilitationCharge - (snapshot.total - (snapshot.facilitationCharge ?? 0));
 }
 
 export function supersedeCostSnapshots(snapshots: CostSnapshot[]): CostSnapshot[] {

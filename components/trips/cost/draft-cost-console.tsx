@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/mock-trips";
 import { ParticipantBreakdownEntry, ServicesDraft, getServicesDraft } from "@/lib/listing-draft";
-import { computeTripPricing } from "@/lib/trip-operations";
+import { FACILITATION_CHARGE_LABEL, computeTripPricing } from "@/lib/trip-operations";
 import { useTripContext } from "@/lib/use-trip-context";
 
 /**
@@ -100,6 +100,7 @@ export function DraftCostConsole({
             <CostRow label="Food" value={pricing.serviceTotals.dining} />
             <CostRow label="Activities" value={pricing.serviceTotals.activities} />
             {pricing.contingency > 0 && <CostRow label="Contingency" value={pricing.contingency} />}
+            <CostRow label={FACILITATION_CHARGE_LABEL} value={pricing.facilitationCharge} />
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-navy/10 pt-3">
             <span className="font-body text-sm font-semibold text-navy">Final Total</span>
