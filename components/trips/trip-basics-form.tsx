@@ -21,6 +21,7 @@ import { TripTypeCard } from "@/components/trips/trip-type-card";
 import { TripSummaryPanel } from "@/components/trips/trip-summary-panel";
 import { DraftCostConsole } from "@/components/trips/cost/draft-cost-console";
 import { Template } from "@/lib/mock-templates";
+import { isValidPhone } from "@/lib/phone";
 import { requestThemeAutoPlan, saveThemePicks, setSelectedTripTheme } from "@/lib/trip-theme-store";
 import type { TripThemeId } from "@/lib/trip-themes";
 import { ParticipantBreakdownEntry, getBasicsSummary, getReviewReturnHref, getTripMode, saveBasicsSummary, saveTripMode, getServicesDraft, saveServicesDraft, getBackendTripId, saveBackendTripId, resetTripDraft } from "@/lib/listing-draft";
@@ -259,6 +260,8 @@ export function TripBasicsForm({
   const [returnDeadline, setReturnDeadline] = useState("");
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [phoneChecked, setPhoneChecked] = useState(false);
+  const invalidPhone = emergencyPhone.trim() !== "" && !isValidPhone(emergencyPhone);
   const [budget, setBudget] = useState("");
 
   // The persisted listingDraft is the one source of truth for these
@@ -387,6 +390,11 @@ export function TripBasicsForm({
     // the End field already explains why; nothing to save is a valid
     // Basics summary while this is true.
     if (invalidDateRange) return;
+    if (invalidPhone) {
+      setPhoneChecked(true);
+      document.getElementById("emergency-phone")?.focus();
+      return;
+    }
 
     // Only the plain Start-from-Scratch path creates a backend trip in this
     // phase — Templates, Join Scheduled Trip, and Pilgrimage keep their
@@ -674,10 +682,13 @@ export function TripBasicsForm({
                   required
                 />
                 <Input
+                  id="emergency-phone"
                   label="Contact Phone"
                   type="tel"
                   value={emergencyPhone}
                   onChange={(e) => setEmergencyPhone(e.target.value)}
+                  onBlur={() => setPhoneChecked(true)}
+                  error={phoneChecked && invalidPhone ? "Enter a valid phone number, e.g. 98765 43210." : undefined}
                   placeholder="98765 43210"
                   leftElement={<Phone size={18} />}
                   required

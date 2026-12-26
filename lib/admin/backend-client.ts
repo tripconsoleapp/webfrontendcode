@@ -92,7 +92,10 @@ async function runRefresh(stored: StoredAdminTokens): Promise<StoredAdminTokens 
     const next = { ...stored, ...tokens };
     adminTokenStore.set(next);
     return next;
-  } catch {
+  } catch (e) {
+    // Only a refusal ends the session; an interrupted or unreachable
+    // request must not sign the admin out.
+    if (!(e instanceof ApiError) || e.status !== 401) throw e;
     adminTokenStore.set(null);
     return null;
   }
