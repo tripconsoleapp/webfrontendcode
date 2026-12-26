@@ -8,8 +8,9 @@ import { AlertTriangle, ArrowRight, Info, Plus, Sparkles } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/mock-trips";
 import { ItineraryBlock, ItineraryDay, ItineraryDraft, getItineraryDraft, saveItineraryDraft } from "@/lib/listing-draft";
-import { dayPlannedMinutes, dayTotalCost, moveBlock, recomputeDay, toMinutes } from "@/lib/itinerary";
+import { dayPlannedMinutes, dayTotalCost, legacyMealDateMap, moveBlock, recomputeDay, toMinutes } from "@/lib/itinerary";
 import { getHiddenGemsForDestination } from "@/lib/mock-activity-catalog";
+import { useTripContext } from "@/lib/use-trip-context";
 import { ItineraryContextHeader } from "./itinerary-context-header";
 import { TimelineBlock } from "./timeline-block";
 import { AddBlockDrawer } from "./add-block-drawer";
@@ -22,6 +23,7 @@ function formatDayDate(iso: string) {
 export function DayEditor({ dayIndex, template }: { dayIndex: number; template?: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
+  const trip = useTripContext();
   const templateQuery = template ? `?template=${template}` : "";
 
   const [itinerary, setItinerary] = useState<ItineraryDraft | null>(null);
@@ -84,11 +86,22 @@ export function DayEditor({ dayIndex, template }: { dayIndex: number; template?:
   const existingActivitySourceIds = day.blocks.filter((b) => b.type === "activity").map((b) => b.sourceId!).filter(Boolean);
   const existingMealSourceIds = day.blocks.filter((b) => b.type === "meal").map((b) => b.sourceId!).filter(Boolean);
 
+  // Every destination this day actually touches (Phase 2c-fix) — a day can
+  // host more than one since Phase 2c; `destinationIds` holds the full set,
+  // with the legacy singular field as the fallback for an itinerary
+  // generated before that field existed.
+  const destinationIds = day.destinationIds && day.destinationIds.length > 0 ? day.destinationIds : [day.destinationId];
+  const destinationNames: Record<string, string> = { [day.destinationId]: day.destinationName };
+  for (const s of day.stopSchedules ?? []) destinationNames[s.destinationId] = s.destinationName;
+  const mealDateMap = legacyMealDateMap(trip.allStops, itinerary.days);
+
   // Contextual hidden-gem suggestion: only surface it for a genuinely large
-  // gap (>=2 hours) at a destination that actually has catalogued gems —
-  // never forced, never randomly generated.
+  // gap (>=2 hours), checking every destination this day touches (not just
+  // the first) so a day-visit destination with no catalogued gems never
+  // hides a real suggestion from another destination on the same day.
   const bigGap = orderedForTimeline.find((b) => b.type === "free_time" && toMinutes(b.endTime) - toMinutes(b.startTime) >= 120);
-  const suggestedGem = bigGap ? getHiddenGemsForDestination(day.destinationId)[0] : undefined;
+  const suggestedGem = bigGap ? destinationIds.map((id) => getHiddenGemsForDestination(id)[0]).find(Boolean) : undefined;
+  const suggestedGemDestinationName = suggestedGem ? destinationNames[suggestedGem.destinationId] ?? day.destinationName : day.destinationName;
   const gapHours = bigGap ? Math.round(((toMinutes(bigGap.endTime) - toMinutes(bigGap.startTime)) / 60) * 10) / 10 : 0;
 
   return (
@@ -168,7 +181,7 @@ export function DayEditor({ dayIndex, template }: { dayIndex: number; template?:
                           <Sparkles size={12} /> Nearby hidden gem
                         </p>
                         <p className="mt-1 font-body text-sm text-navy/80">
-                          You have {gapHours} {gapHours === 1 ? "hour" : "hours"} free in {day.destinationName}.
+                          You have {gapHours} {gapHours === 1 ? "hour" : "hours"} free in {suggestedGemDestinationName}.
                         </p>
                         <div className="mt-3 flex items-center gap-3">
                           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg">
@@ -243,9 +256,10 @@ export function DayEditor({ dayIndex, template }: { dayIndex: number; template?:
 
       <AddBlockDrawer
         open={addOpen}
-        destinationId={day.destinationId}
+        destinationIds={destinationIds}
+        destinationNames={destinationNames}
         date={day.date}
-        dayIndex={day.dayIndex}
+        mealDateMap={mealDateMap}
         existingActivitySourceIds={existingActivitySourceIds as string[]}
         existingMealSourceIds={existingMealSourceIds as string[]}
         onClose={() => setAddOpen(false)}

@@ -4,11 +4,21 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
-import { ArrowRight, Check, Minus, UtensilsCrossed } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Minus, UtensilsCrossed } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { MealInstance, getBackendTripId, getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
-import { MEAL_LABELS, MEAL_TYPES, computeTripDays, mealCounts, mealKey, reconcileMeals } from "@/lib/meal-plan";
+import {
+  MEAL_LABELS,
+  MEAL_TYPES,
+  buildMealDaySchedule,
+  computeTripDays,
+  describeMealSchedule,
+  mealCounts,
+  mealKey,
+  reconcileMeals,
+} from "@/lib/meal-plan";
 import { MealContextHeader } from "./meal-context-header";
 import { DayNavigator } from "./day-navigator";
 import { SkipMealDialog } from "./skip-meal-dialog";
@@ -19,6 +29,7 @@ export function MealPlanningHub({ template }: { template?: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
   const trip = useTripContext();
+  const { loading: scheduleLoading, result: schedule } = useHotelSchedule();
   const { authedFetch } = useAuth();
   const templateQuery = template ? `?template=${template}` : "";
   const backHref = `/trips/create/services${templateQuery}`;
@@ -79,6 +90,17 @@ export function MealPlanningHub({ template }: { template?: string }) {
   }, [trip.ready]);
 
   const days = computeTripDays(trip.stops);
+  // Phase 2e-d: while the engine-backed schedule is loading, or the fetch
+  // failed outright (result is null), `scheduleReady` stays false and
+  // `mealSchedule()` returns null for every meal — never a false conflict
+  // or Estimated indicator just because data hasn't arrived yet. Once
+  // ready, a dayIndex genuinely absent from a real schedule (vs. merely
+  // not-yet-loaded) is a distinct, legitimate case handled inside
+  // describeMealSchedule/mealScheduleConflict themselves.
+  const scheduleReady = !scheduleLoading && Boolean(schedule);
+  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.stops, schedule!.stays) : [];
+  const mealSchedule = (meal: MealInstance) => (scheduleReady ? describeMealSchedule(meal, daySchedule) : null);
+  const confirmedConflicts = meals ? meals.filter((m) => m.status === "confirmed" && mealSchedule(m)?.conflict) : [];
 
   if (!meals) {
     return (
@@ -165,6 +187,17 @@ export function MealPlanningHub({ template }: { template?: string }) {
         </p>
       </div>
 
+      {confirmedConflicts.length > 0 && (
+        <div className="flex items-start gap-2 rounded-xl bg-orange/10 px-4 py-3">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-orange" />
+          <p className="font-body text-sm text-orange">
+            {confirmedConflicts.length} confirmed restaurant booking{confirmedConflicts.length === 1 ? "" : "s"} may need
+            review because your trip schedule has changed. Your existing booking{confirmedConflicts.length === 1 ? "" : "s"}{" "}
+            {confirmedConflicts.length === 1 ? "has" : "have"} not been changed.
+          </p>
+        </div>
+      )}
+
       <DayNavigator days={days} activeDay={activeDay} onSelect={setActiveDay} />
 
       <motion.div
@@ -176,7 +209,13 @@ export function MealPlanningHub({ template }: { template?: string }) {
       >
         {dayMeals.map((meal) => (
           <motion.div key={meal.mealType} variants={item}>
-            <MealSlotCard meal={meal} onChoose={() => goToRestaurants(meal)} onSkip={() => setSkipTarget(meal)} onUndo={() => undoSkip(meal)} />
+            <MealSlotCard
+              meal={meal}
+              schedule={mealSchedule(meal)}
+              onChoose={() => goToRestaurants(meal)}
+              onSkip={() => setSkipTarget(meal)}
+              onUndo={() => undoSkip(meal)}
+            />
           </motion.div>
         ))}
       </motion.div>
@@ -218,11 +257,13 @@ export function MealPlanningHub({ template }: { template?: string }) {
 
 function MealSlotCard({
   meal,
+  schedule,
   onChoose,
   onSkip,
   onUndo,
 }: {
   meal: MealInstance;
+  schedule: ReturnType<typeof describeMealSchedule>;
   onChoose: () => void;
   onSkip: () => void;
   onUndo: () => void;
@@ -245,9 +286,22 @@ function MealSlotCard({
               <p className="font-body text-xs text-text-grey">
                 {meal.participantCount} meals &middot; {formatCurrency(meal.total)}
               </p>
-              <span className="mt-1 flex w-fit items-center gap-1 rounded-full bg-mint/30 px-2 py-0.5 font-body text-[11px] font-medium text-navy">
-                <Check size={11} /> Confirmed
-              </span>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="flex w-fit items-center gap-1 rounded-full bg-mint/30 px-2 py-0.5 font-body text-[11px] font-medium text-navy">
+                  <Check size={11} /> Confirmed
+                </span>
+                {schedule?.estimated && !schedule.conflict && (
+                  <span className="flex w-fit items-center gap-1 rounded-full bg-navy/[0.06] px-2 py-0.5 font-body text-[11px] font-medium text-text-grey">
+                    Estimated
+                  </span>
+                )}
+              </div>
+              {schedule?.conflict && (
+                <p className="mt-1 flex items-start gap-1 font-body text-[11px] text-orange">
+                  <AlertTriangle size={11} className="mt-0.5 shrink-0" />
+                  Trip schedule changed since booking &mdash; not changed automatically.
+                </p>
+              )}
             </>
           ) : (
             <p className="font-body text-xs text-orange">In progress &mdash; menu not finalized</p>

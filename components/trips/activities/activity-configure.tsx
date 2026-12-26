@@ -9,7 +9,8 @@ import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { Activity } from "@/lib/mock-activity-catalog";
 import { ScheduledActivity, getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
-import { computeStayDates, formatStayDate } from "@/lib/hotel-stays";
+import { formatStayDate } from "@/lib/hotel-stays";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { fitsGroup, findScheduleConflicts, generateScheduledActivityId } from "@/lib/activity-plan";
 import { CounterInput } from "@/components/ui/counter-input";
 import { ActivityContextHeader } from "./activity-context-header";
@@ -37,7 +38,8 @@ export function ActivityConfigure({
   const trip = useTripContext();
   const templateQuery = template ? `?template=${template}` : "";
 
-  const stayDates = trip.ready ? computeStayDates(trip.stops, trip.startDate).find((d) => d.destinationId === destinationId) : undefined;
+  const { loading: scheduleLoading, result: hotelSchedule } = useHotelSchedule();
+  const stayDates = hotelSchedule?.stays.find((d) => d.destinationId === destinationId);
 
   const [date, setDate] = useState(stayDates?.checkIn ?? "");
   const [startTime, setStartTime] = useState(activity.timesAvailable[0] ?? "09:00");
@@ -69,7 +71,7 @@ export function ActivityConfigure({
   }, [editId, trip.ready]);
 
   useEffect(() => {
-    if (stayDates && !date) setDate(stayDates.checkIn);
+    if (stayDates?.checkIn && !date) setDate(stayDates.checkIn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stayDates]);
 
@@ -93,7 +95,7 @@ export function ActivityConfigure({
   }, [date, startTime, endTime, destinationId, editId, loadedExisting, trip.stops, trip.startDate]);
 
   const dateOptions = useMemo(() => {
-    if (!stayDates) return [];
+    if (!stayDates?.checkIn || !stayDates.checkOut) return [];
     const options: string[] = [];
     let cursor = stayDates.checkIn;
     while (cursor < stayDates.checkOut) {
@@ -156,21 +158,36 @@ export function ActivityConfigure({
         <div className="flex flex-col gap-6">
           <div>
             <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Date</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {dateOptions.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDate(d)}
-                  className={cn(
-                    "rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors",
-                    date === d ? "border-orange bg-orange/10 text-orange" : "border-navy/15 text-navy hover:border-navy/30"
-                  )}
-                >
-                  {formatStayDate(d)}
-                </button>
-              ))}
-            </div>
+            {scheduleLoading ? (
+              <div className="mt-2 h-9 w-56 animate-pulse rounded-full bg-navy/[0.06]" />
+            ) : dateOptions.length === 0 ? (
+              <p className="mt-2 font-body text-sm text-text-grey">
+                Travel-time data for this destination isn&rsquo;t available yet, so a date can&rsquo;t be suggested.
+              </p>
+            ) : (
+              <>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {dateOptions.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDate(d)}
+                      className={cn(
+                        "rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors",
+                        date === d ? "border-orange bg-orange/10 text-orange" : "border-navy/15 text-navy hover:border-navy/30"
+                      )}
+                    >
+                      {formatStayDate(d)}
+                    </button>
+                  ))}
+                </div>
+                {stayDates?.estimated && (
+                  <p className="mt-1.5 flex items-center gap-1 font-body text-xs text-text-grey">
+                    <AlertTriangle size={12} /> Estimated &mdash; exact travel times for this destination aren&rsquo;t available yet.
+                  </p>
+                )}
+              </>
+            )}
           </div>
 
           <div>

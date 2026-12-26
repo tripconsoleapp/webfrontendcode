@@ -237,6 +237,11 @@ export function TripBasicsForm({
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  // "HH:MM", both optional (Phase 2b) — local-only, never sent to the
+  // backend's CreateTripInput (see handleSubmit's createTrip call below,
+  // which is deliberately left untouched).
+  const [startTime, setStartTime] = useState("");
+  const [returnDeadline, setReturnDeadline] = useState("");
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [budget, setBudget] = useState("");
@@ -265,6 +270,8 @@ export function TripBasicsForm({
     if (existing.tripType) setTripType(existing.tripType);
     if (existing.startDate) setStartDate(existing.startDate);
     if (existing.endDate) setEndDate(existing.endDate);
+    if (existing.startTime) setStartTime(existing.startTime);
+    if (existing.returnDeadline) setReturnDeadline(existing.returnDeadline);
     if (getTripMode().mode === "pilgrimage") {
       if (existing.participantCount) setPilgrims(existing.participantCount);
     } else if (existing.tripType === "school" || existing.tripType === "college") {
@@ -352,8 +359,10 @@ export function TripBasicsForm({
       participantBreakdown,
       startDate,
       endDate,
+      startTime: startTime || undefined,
+      returnDeadline: returnDeadline || undefined,
     });
-  }, [basicsHydrated, invalidDateRange, tripMode, tripName, tripType, travelerCount, startDate, endDate, students, staff]);
+  }, [basicsHydrated, invalidDateRange, tripMode, tripName, tripType, travelerCount, startDate, endDate, startTime, returnDeadline, students, staff]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -613,6 +622,22 @@ export function TripBasicsForm({
                   </motion.p>
                 )}
               </AnimatePresence>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Start Time"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  hint="Optional — helps plan a realistic day-by-day schedule."
+                />
+                <Input
+                  label="Preferred Return Time"
+                  type="time"
+                  value={returnDeadline}
+                  onChange={(e) => setReturnDeadline(e.target.value)}
+                  hint="Optional — the time you'd like to be back by on the last day."
+                />
+              </div>
             </motion.div>
 
             <motion.div variants={item} className="flex flex-col gap-3 border-t border-navy/10 pt-8">

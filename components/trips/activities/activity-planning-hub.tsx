@@ -7,7 +7,8 @@ import { ArrowRight, Check, Compass, Minus } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { DestinationActivityPlan, getBackendTripId, getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
-import { computeStayDates, formatStayDate } from "@/lib/hotel-stays";
+import { formatStayDate } from "@/lib/hotel-stays";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { activityCounts, destinationTotal, reconcileActivityDestinations } from "@/lib/activity-plan";
 import { ActivityContextHeader } from "./activity-context-header";
 import { SkipActivitiesDialog } from "./skip-activities-dialog";
@@ -70,7 +71,8 @@ export function ActivityPlanningHub({ template }: { template?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.ready]);
 
-  const dated = trip.ready ? computeStayDates(trip.stops, trip.startDate) : [];
+  const { result: hotelSchedule } = useHotelSchedule();
+  const dated = hotelSchedule?.stays ?? [];
 
   if (!destinations) {
     return (
@@ -150,8 +152,13 @@ export function ActivityPlanningHub({ template }: { template?: string }) {
                 <div>
                   <h2 className="font-heading text-lg font-semibold text-navy">{dest.destinationName}</h2>
                   {stayDates && (
-                    <p className="font-body text-sm text-text-grey">
+                    <p className="flex flex-wrap items-center gap-1.5 font-body text-sm text-text-grey">
                       {formatStayDate(stayDates.checkIn)} &ndash; {formatStayDate(stayDates.checkOut)}
+                      {stayDates.estimated && (
+                        <span className="rounded-full bg-navy/[0.06] px-2 py-0.5 font-body text-xs font-medium text-text-grey">
+                          Estimated
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>

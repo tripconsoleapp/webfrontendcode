@@ -9,6 +9,8 @@ import { Hotel } from "@/lib/mock-hotel-catalog";
 import { formatCurrency } from "@/lib/mock-trips";
 import { HotelContextHeader } from "./hotel-context-header";
 import { getServicesDraft } from "@/lib/listing-draft";
+import { describeStaySchedule } from "@/lib/hotel-stays";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 
 export function HotelDetail({
   destinationId,
@@ -23,6 +25,8 @@ export function HotelDetail({
   const [activeImage, setActiveImage] = useState(hotel.heroImage);
   const templateQuery = template ? `?template=${template}` : "";
   const stay = getServicesDraft().hotel.stays.find((s) => s.destinationId === destinationId);
+  const { result: hotelSchedule } = useHotelSchedule();
+  const scheduleMeta = stay ? describeStaySchedule(stay, hotelSchedule?.stays ?? []) : null;
   const cheapestPrice = Math.min(...hotel.rooms.map((r) => r.pricePerNight));
   const thumbnails = [hotel.heroImage, ...hotel.galleryImages];
 
@@ -32,7 +36,18 @@ export function HotelDetail({
         backHref={`/trips/create/services/hotel/${destinationId}/results${templateQuery}`}
         backLabel="Back to results"
         eyebrow="Select Hotels"
-        stay={stay ? { destinationName: stay.destinationName, checkIn: stay.checkIn, checkOut: stay.checkOut, nights: stay.nights } : undefined}
+        stay={
+          stay
+            ? {
+                destinationName: stay.destinationName,
+                checkIn: stay.checkIn,
+                checkOut: stay.checkOut,
+                nights: stay.nights,
+                estimated: scheduleMeta?.estimated,
+                conflict: scheduleMeta?.conflict,
+              }
+            : undefined
+        }
       />
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 sm:grid-rows-2">

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "thiruvananthapuram",
+    "name": "Thiruvananthapuram",
+    "nameMl": "തിരുവനന്തപുരം",
+    "region": "south",
+    "typicalDays": 1,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  },
+  {
+    "id": "kovalam",
+    "name": "Kovalam",
+    "nameMl": "കോവളം",
+    "region": "south",
+    "typicalDays": 2,
+    "bestMonths": [11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  },
+  {
+    "id": "varkala",
+    "name": "Varkala",
+    "nameMl": "വർക്കല",
+    "region": "south",
+    "typicalDays": 2,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  },
+  {
+    "id": "alappuzha",
+    "name": "Alappuzha",
+    "nameMl": "ആലപ്പുഴ",
+    "region": "central",
+    "typicalDays": 2,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  },
+  {
+    "id": "kottayam",
+    "name": "Kottayam",
+    "nameMl": "കോട്ടയം",
+    "region": "central",
+    "typicalDays": 1,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  },
+  {
+    "id": "kochi",
+    "name": "Kochi",
+    "nameMl": "കൊച്ചി",
+    "region": "central",
+    "typicalDays": 2,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  },
+  {
+    "id": "thrissur",
+    "name": "Thrissur",
+    "nameMl": "തൃശ്ശൂർ",
+    "region": "central",
+    "typicalDays": 1,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1, 4]
+  },
+  {
+    "id": "munnar",
+    "name": "Munnar",
+    "nameMl": "മൂന്നാർ",
+    "region": "central",
+    "typicalDays": 2,
+    "bestMonths": [9, 10, 11, 12, 1, 2, 3, 4, 5],
+    "rushMonths": [12, 1, 4, 5]
+  },
+  {
+    "id": "wayanad",
+    "name": "Wayanad",
+    "nameMl": "വയനാട്",
+    "region": "north",
+    "typicalDays": 2,
+    "bestMonths": [9, 10, 11, 12, 1, 2, 3, 4, 5],
+    "rushMonths": [12, 1, 4, 5]
+  },
+  {
+    "id": "bekal",
+    "name": "Bekal",
+    "nameMl": "ബേക്കൽ",
+    "region": "north",
+    "typicalDays": 1,
+    "bestMonths": [10, 11, 12, 1, 2, 3],
+    "rushMonths": [12, 1]
+  }
+]

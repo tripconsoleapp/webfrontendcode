@@ -47,6 +47,7 @@ import {
   listDestinations,
   reorderDestinations as reorderDestinationsApi,
   updateDestination,
+  type BackendDestination,
 } from "@/lib/destination-api";
 
 // Same inclusive-day convention as trip-basics-form.tsx's formatDurationLabel
@@ -57,6 +58,37 @@ function inclusiveDayCount(start: string, end: string): number | null {
   if (!start || !end || end < start) return null;
   const days = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1;
   return days > 0 ? days : null;
+}
+
+/** `visitMinutes`/`visitMinutesIsEstimate` aren't sent to the backend (see
+ *  destination-api.ts — `stayDurationHours` is nights-only and would corrupt
+ *  hotel-night math if repurposed), so a backend-restored stop never carries
+ *  them. This recovers whatever was last saved locally for the same stop
+ *  (matched by `backendId` first, falling back to `id` for a stop that
+ *  predates `backendId` being persisted) so a restore doesn't silently reset
+ *  an edited visit duration back to the default estimate. A stop with
+ *  nothing saved locally (first-ever load, cleared storage, or a genuinely
+ *  legacy draft) simply keeps `backendDestinationToStop`'s own default. */
+function withSavedVisitDuration(
+  stop: DestinationStop,
+  savedStops: { id: string; backendId?: string; visitMinutes?: number; visitMinutesIsEstimate?: boolean }[]
+): DestinationStop {
+  const saved = savedStops.find(
+    (s) => (stop.backendId && s.backendId === stop.backendId) || s.id === stop.id
+  );
+  if (!saved || saved.visitMinutes === undefined) return stop;
+  return {
+    ...stop,
+    visitMinutes: saved.visitMinutes,
+    visitMinutesIsEstimate: saved.visitMinutesIsEstimate ?? false,
+  };
+}
+
+function hydrateBackendRows(
+  rows: BackendDestination[],
+  savedStops: { id: string; backendId?: string; visitMinutes?: number; visitMinutesIsEstimate?: boolean }[]
+): DestinationStop[] {
+  return rows.map(backendDestinationToStop).map((stop) => withSavedVisitDuration(stop, savedStops));
 }
 
 function MetricValue({ value }: { value: string }) {
@@ -176,6 +208,14 @@ export function DestinationsFlow({
   const [destinations, setDestinations] = useState<DestinationStop[]>(
     fromTemplate ? (resolveTemplateRouteById(templateId)?.stops ?? []) : []
   );
+  // One-time snapshot of whatever was actually persisted before this mount —
+  // taken synchronously during the initial render, so it's unaffected by
+  // this component's own save effect (below) firing on every `destinations`
+  // change, including its very first run with an empty array while backend
+  // hydration is still in flight. The backend-hydration effect reads this
+  // (not a fresh getDestinationsSummary() call) to recover a stop's
+  // visitMinutes/visitMinutesIsEstimate, which aren't stored on the backend.
+  const [initialSavedStops] = useState(() => getDestinationsSummary()?.stops ?? []);
   const [bannerVisible, setBannerVisible] = useState(fromTemplate);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -306,7 +346,7 @@ export function DestinationsFlow({
       try {
         const rows = await listDestinations(tripId, authedFetch);
         if (!cancelled && rows.length > 0) {
-          setDestinations(rows.map(backendDestinationToStop));
+          setDestinations(hydrateBackendRows(rows, initialSavedStops));
         }
       } catch {
         // A failed background hydration isn't shown as a user-facing error —
@@ -327,8 +367,12 @@ export function DestinationsFlow({
 
   // Downstream steps (Services → Transport/Hotel) show route context like
   // "Kochi → Munnar" and derive which destinations need accommodation from
-  // `stops` — real destinations chosen here, never invented. A day visit
-  // (nights === 0) needs no stay, so it's left out of `stops`.
+  // `stops`. Phase 1 of the duration/visit-time rework: `stops` now keeps
+  // every destination, day visits included — hotel/meal/activity/itinerary
+  // generation still only ever acted on `nights > 0` stops, so
+  // `useTripContext`'s `stops` re-applies that same filter at the boundary
+  // those generators read from, keeping their input byte-identical to
+  // before this change (see lib/use-trip-context.ts).
   useEffect(() => {
     // Phase C.1 — never persist the provisional Kochi/startLabel fallback
     // before the one-time restoration check (above) has run; otherwise that
@@ -341,9 +385,17 @@ export function DestinationsFlow({
       routeLabel: lastStop
         ? `${startLocation.name} → ${lastStop.name}`
         : startLocation.name,
-      stops: destinations
-        .filter((d) => d.nights > 0)
-        .map((d) => ({ id: d.id, name: d.name, nights: d.nights, lat: d.lat, lng: d.lng })),
+      stops: destinations.map((d) => ({
+        id: d.id,
+        name: d.name,
+        nights: d.nights,
+        overnight: d.overnight,
+        visitMinutes: d.visitMinutes,
+        visitMinutesIsEstimate: d.visitMinutesIsEstimate,
+        lat: d.lat,
+        lng: d.lng,
+        backendId: d.backendId,
+      })),
       startLocationId: startLocation.id,
       startLocationName: startLocation.name,
       startLocationDistrict: startLocation.district,
@@ -594,7 +646,7 @@ export function DestinationsFlow({
         );
         try {
           const rows = await listDestinations(tripId, authedFetch);
-          setDestinations(rows.map(backendDestinationToStop));
+          setDestinations(hydrateBackendRows(rows, initialSavedStops));
         } catch {
           // Reconciliation failed too (e.g. offline) — the error banner
           // above already told the organizer the order didn't save.

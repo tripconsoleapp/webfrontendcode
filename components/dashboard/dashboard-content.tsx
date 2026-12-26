@@ -5,9 +5,10 @@ import { EmptyDashboard } from "@/components/dashboard/empty-dashboard";
 import { ActiveDashboard } from "@/components/dashboard/active-dashboard";
 import { useAuth } from "@/lib/auth-context";
 import { getInitials } from "@/lib/mock-user";
-import { getTripsForUser } from "@/lib/user-trips";
+import { getTripsForUser } from "@/lib/plan/trips";
 
-/** Reads the logged-in user's own trips — see lib/user-trips.ts. The
+/** Reads the logged-in user's own trips — see lib/plan/trips.ts, which
+ *  combines the /plan draft and the booking request service layer. The
  *  `?demo=1` escape hatch shows the fixed MOCK_TRIPS dataset for
  *  presentations; without it, a brand-new account always starts empty and
  *  never sees another account's (or the old hardcoded demo's) trips. */

@@ -5,6 +5,32 @@ import {
   MealMenuSelection,
   MealType,
 } from "./listing-draft";
+// Type-only: lib/hotel-stays.ts transitively imports from lib/itinerary.ts,
+// which imports MEAL_LABELS from this file — a `import type` here is
+// erased at compile time, so it never creates a runtime circular require.
+import type { HotelStaySchedule } from "./hotel-stays";
+
+// Parses/formats in explicit LOCAL midnight, never UTC — same convention
+// (and the same DST-safety reasoning) as lib/hotel-stays.ts's own `addDays`
+// and lib/itinerary.ts's `addDaysIso`. Kept as its own private copy rather
+// than a shared import, matching how those two files already each keep
+// their own copy instead of factoring one out.
+function addDaysIso(iso: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match || !Number.isInteger(days)) return iso;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return iso;
+  }
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
 
 export const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
 export const MEAL_LABELS: Record<MealType, string> = {
@@ -34,27 +60,179 @@ export function computeTripDays(stops: DestinationStopSummary[]): TripDay[] {
   return days;
 }
 
+/** One day's real-world schedule info, keyed by `dayIndex` — the engine-
+ *  backed replacement for `computeTripDays`'s naive sequential dates.
+ *  Phase 2e-d: built from the SAME `HotelStaySchedule[]`
+ *  `computeHotelStayDates()`/`useHotelSchedule()` already compute for the
+ *  Hotel/Activities screens — never a second independent engine call, and
+ *  never a persisted field on `MealInstance`. `date` is null only when the
+ *  schedule has no entry at all for this destination (e.g. a transient gap
+ *  between the trip's stop list changing and the hook's schedule catching
+ *  up) — callers must treat that as "unknown", never invent a date. */
+export interface MealDaySchedule {
+  dayIndex: number;
+  destinationId: string;
+  destinationName: string;
+  date: string | null;
+  estimated: boolean;
+  warnings: string[];
+}
+
+/** Expands `stops` into one `MealDaySchedule` entry per day — same nights-
+ *  per-stop walk as `computeTripDays`, just anchored on each stop's real
+ *  `HotelStaySchedule.checkIn` (plus the night offset within that stop)
+ *  instead of a naive cursor. Looks destinations up by id, never by date,
+ *  so two destinations that happen to land on the same calendar day never
+ *  get confused with each other (the same direction-of-lookup fix Phase
+ *  2e-b applied to `generateItinerary()`'s own meal placement). */
+export function buildMealDaySchedule(
+  stops: DestinationStopSummary[],
+  scheduled: HotelStaySchedule[]
+): MealDaySchedule[] {
+  const scheduledById = new Map(scheduled.map((s) => [s.destinationId, s]));
+  const days: MealDaySchedule[] = [];
+  let dayIndex = 1;
+  for (const stop of stops) {
+    const match = scheduledById.get(stop.id);
+    for (let n = 0; n < stop.nights; n++) {
+      days.push({
+        dayIndex,
+        destinationId: stop.id,
+        destinationName: stop.name,
+        date: match ? addDaysIso(match.checkIn, n) : null,
+        estimated: match ? match.estimated : true,
+        warnings: match ? match.warnings : [],
+      });
+      dayIndex++;
+    }
+  }
+  return days;
+}
+
+export type MealConflictKind = "destination_mismatch" | "destination_missing" | "unavailable";
+
+/** Mirrors `lib/hotel-stays.ts`'s `stayScheduleConflict` for meals. Unlike
+ *  a booked stay, a confirmed meal has no persisted date to diff against —
+ *  only `dayIndex`+`destinationId`. So "the date for this same destination
+ *  shifted" can never be honestly reported here (there's nothing stored to
+ *  compare it to); only a genuine identity break can be: the `dayIndex`
+ *  this meal was confirmed for no longer belongs to the same destination,
+ *  or no longer exists at all, or the engine simply can't place that
+ *  destination right now. */
+export interface MealScheduleConflict {
+  kind: MealConflictKind;
+  scheduledDate: string | null;
+  scheduledDestinationId: string | null;
+  scheduledDestinationName: string | null;
+  estimated: boolean;
+}
+
+/** Pure — never reads or writes anything beyond its two arguments, never
+ *  mutates `meal`. Returns null for any non-confirmed meal (no conflict is
+ *  ever reported for pending/restaurant_selected/planning/skipped) and for
+ *  a confirmed meal whose day still resolves to the same destination. */
+export function mealScheduleConflict(
+  meal: MealInstance,
+  daySchedule: MealDaySchedule[]
+): MealScheduleConflict | null {
+  if (meal.status !== "confirmed") return null;
+  const entry = daySchedule.find((d) => d.dayIndex === meal.dayIndex);
+  if (!entry) {
+    return { kind: "destination_missing", scheduledDate: null, scheduledDestinationId: null, scheduledDestinationName: null, estimated: false };
+  }
+  if (entry.destinationId !== meal.destinationId) {
+    return {
+      kind: "destination_mismatch",
+      scheduledDate: entry.date,
+      scheduledDestinationId: entry.destinationId,
+      scheduledDestinationName: entry.destinationName,
+      estimated: entry.estimated,
+    };
+  }
+  if (entry.date === null) {
+    return {
+      kind: "unavailable",
+      scheduledDate: null,
+      scheduledDestinationId: entry.destinationId,
+      scheduledDestinationName: entry.destinationName,
+      estimated: entry.estimated,
+    };
+  }
+  return null;
+}
+
+/** Everything a meal screen needs to display about one meal relative to
+ *  the current engine-backed schedule — mirrors `describeStaySchedule`.
+ *  Purely a read: never written anywhere, safe to call every render.
+ *  Returns null only when `daySchedule` has nothing at all to say about
+ *  this meal (no entry for its day, and it isn't confirmed so there's no
+ *  conflict either) — e.g. a brand-new trip whose schedule hasn't loaded. */
+export interface MealScheduleMeta {
+  estimated: boolean;
+  warnings: string[];
+  scheduledDate: string | null;
+  /** Non-null only for an already-confirmed meal whose identity no longer
+   *  matches the current schedule — see `mealScheduleConflict`. Never
+   *  implies the meal's own booking should change; display only. */
+  conflict: MealScheduleConflict | null;
+}
+
+export function describeMealSchedule(meal: MealInstance, daySchedule: MealDaySchedule[]): MealScheduleMeta | null {
+  const conflict = mealScheduleConflict(meal, daySchedule);
+  const entry = daySchedule.find((d) => d.dayIndex === meal.dayIndex);
+  if (!entry) {
+    if (!conflict) return null;
+    return { estimated: false, warnings: [], scheduledDate: null, conflict };
+  }
+  return {
+    estimated: entry.estimated,
+    warnings: entry.warnings,
+    scheduledDate: entry.destinationId === meal.destinationId ? entry.date : null,
+    conflict,
+  };
+}
+
 /** Merges the real trip days with whatever meal decisions already exist.
- *  A meal keeps its status/restaurant/selections across reroutes; a day
- *  that no longer exists is dropped; a new day starts "pending" for all
- *  three meal slots. Mirrors the hotel flow's `reconcileStays`.
+ *  A day that no longer exists drops any non-confirmed meal that was on
+ *  it; a new day starts "pending" for all three meal slots. Mirrors the
+ *  hotel flow's `reconcileStays`.
  *
- *  `participantCount` is always re-synced to the trip's current headcount,
- *  including for an already-confirmed meal — a meal's `selections`/`total`
- *  are never touched here (the organizer's chosen dishes and prices are
- *  preserved as-is), only the headcount display/validation field, so a
- *  group-size change after confirming never leaves a stale count behind. */
+ *  Phase 2e-c: a CONFIRMED meal's own record — `dayIndex`, `destinationId`,
+ *  `destinationName`, `mealType`, `restaurant`, `planningMode`,
+ *  `selections`, `responses`, `shareToken`, `participantCount`, `total`,
+ *  `backendId` — is never rewritten by a fresh `days` list, including
+ *  `participantCount` (unlike a non-confirmed meal, where it's always
+ *  re-synced below). A confirmed booking's own identity can only change
+ *  through an explicit action in the restaurant flow itself (re-plan,
+ *  cancel), never as a side effect of destinations/nights changing
+ *  elsewhere. It stays in the returned list even if its own day no longer
+ *  appears in `days` at all — silently dropping a confirmed booking would
+ *  be worse than leaving it reachable with a day the organizer no longer
+ *  sees elsewhere; any mismatch is surfaced separately (Phase 2e-d), not
+ *  resolved by dropping or rewriting it here.
+ *
+ *  For a non-confirmed meal (pending/skipped/restaurant_selected/planning),
+ *  behavior is unchanged from before: it keeps its own status/restaurant/
+ *  selections across reroutes, `destinationId`/`destinationName`/
+ *  `participantCount` are re-synced to the current day, and it is dropped
+ *  if its day no longer exists. */
 export function reconcileMeals(
   existingMeals: MealInstance[],
   days: TripDay[],
   participantCount: number
 ): MealInstance[] {
+  const dayKeys = new Set(days.flatMap((day) => MEAL_TYPES.map((mealType) => mealKey(day.dayIndex, mealType))));
   const next: MealInstance[] = [];
+
   for (const day of days) {
     for (const mealType of MEAL_TYPES) {
       const existing = existingMeals.find(
         (m) => m.dayIndex === day.dayIndex && m.mealType === mealType
       );
+      if (existing?.status === "confirmed") {
+        next.push(existing);
+        continue;
+      }
       if (existing) {
         next.push({ ...existing, destinationName: day.destinationName, destinationId: day.destinationId, participantCount });
       } else {
@@ -75,6 +253,15 @@ export function reconcileMeals(
       }
     }
   }
+
+  // A confirmed meal whose own day no longer exists in `days` at all —
+  // untouched by the loop above since it never iterates that dayIndex.
+  for (const meal of existingMeals) {
+    if (meal.status === "confirmed" && !dayKeys.has(mealKey(meal.dayIndex, meal.mealType))) {
+      next.push(meal);
+    }
+  }
+
   return next;
 }
 

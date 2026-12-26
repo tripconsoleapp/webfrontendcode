@@ -10,7 +10,8 @@ import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { getHotelsForDestination, Hotel, PropertyType } from "@/lib/mock-hotel-catalog";
 import { getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
-import { nightsLabel } from "@/lib/hotel-stays";
+import { describeStaySchedule, nightsLabel } from "@/lib/hotel-stays";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { HotelContextHeader } from "./hotel-context-header";
 import { SkipStayDialog } from "./skip-stay-dialog";
 
@@ -49,6 +50,8 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
   const stay = trip.ready
     ? getServicesDraft().hotel.stays.find((s) => s.destinationId === destinationId)
     : undefined;
+  const { result: hotelSchedule } = useHotelSchedule();
+  const scheduleMeta = stay ? describeStaySchedule(stay, hotelSchedule?.stays ?? []) : null;
 
   const templateQuery = template ? `?template=${template}` : "";
   const backHref = `/trips/create/services/hotel${templateQuery}`;
@@ -112,7 +115,18 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
       <HotelContextHeader
         backHref={backHref}
         eyebrow="Select Hotels"
-        stay={stay ? { destinationName: stay.destinationName, checkIn: stay.checkIn, checkOut: stay.checkOut, nights: stay.nights } : undefined}
+        stay={
+          stay
+            ? {
+                destinationName: stay.destinationName,
+                checkIn: stay.checkIn,
+                checkOut: stay.checkOut,
+                nights: stay.nights,
+                estimated: scheduleMeta?.estimated,
+                conflict: scheduleMeta?.conflict,
+              }
+            : undefined
+        }
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

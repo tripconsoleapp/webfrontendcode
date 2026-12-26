@@ -1,0 +1,16 @@
+{
+  "breakfast": {
+    "budget": { "min": 80, "max": 120 },
+    "standard": { "min": 150, "max": 220 }
+  },
+  "lunch": {
+    "budget": { "min": 150, "max": 220 },
+    "standard": { "min": 250, "max": 380 }
+  },
+  "dinner": {
+    "budget": { "min": 150, "max": 220 },
+    "standard": { "min": 250, "max": 380 }
+  },
+  "verified": false,
+  "fieldNote": "replace with partner rate"
+}

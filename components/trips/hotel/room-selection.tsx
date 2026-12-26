@@ -13,7 +13,8 @@ import {
   getServicesDraft,
   saveServicesDraft,
 } from "@/lib/listing-draft";
-import { roomsRequired, stayTotal, totalGuestsCovered, totalRoomsCount, nightsLabel } from "@/lib/hotel-stays";
+import { describeStaySchedule, roomsRequired, stayTotal, totalGuestsCovered, totalRoomsCount, nightsLabel } from "@/lib/hotel-stays";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { CounterInput } from "@/components/ui/counter-input";
 import { CapacityBar } from "@/components/trips/transport/capacity-bar";
 import { HotelContextHeader } from "./hotel-context-header";
@@ -34,6 +35,8 @@ export function RoomSelection({
   const stay = trip.ready ? getServicesDraft().hotel.stays.find((s) => s.destinationId === destinationId) : undefined;
   const nights = stay?.nights ?? 1;
   const guests = trip.passengerCount;
+  const { result: hotelSchedule } = useHotelSchedule();
+  const scheduleMeta = stay ? describeStaySchedule(stay, hotelSchedule?.stays ?? []) : null;
 
   const [rooms, setRooms] = useState<RoomSelectionItem[]>([]);
 
@@ -125,7 +128,18 @@ export function RoomSelection({
         backHref={`/trips/create/services/hotel/${destinationId}/${hotel.id}${templateQuery}`}
         backLabel="Back to hotel"
         eyebrow="Select Hotels · Rooms"
-        stay={stay ? { destinationName: stay.destinationName, checkIn: stay.checkIn, checkOut: stay.checkOut, nights: stay.nights } : undefined}
+        stay={
+          stay
+            ? {
+                destinationName: stay.destinationName,
+                checkIn: stay.checkIn,
+                checkOut: stay.checkOut,
+                nights: stay.nights,
+                estimated: scheduleMeta?.estimated,
+                conflict: scheduleMeta?.conflict,
+              }
+            : undefined
+        }
       />
 
       <div>

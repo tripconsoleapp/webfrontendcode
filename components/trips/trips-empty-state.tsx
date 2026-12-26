@@ -14,14 +14,14 @@ export function TripsEmptyState() {
       </h2>
       <ValueList />
       <Link
-        href="/trips/new"
+        href="/plan"
         className={buttonVariants({
           variant: "accent",
           size: "lg",
           className: "mt-2 w-full max-w-xs",
         })}
       >
-        Create Your First Trip
+        Plan Your First Trip
       </Link>
       <Link
         href="/templates"

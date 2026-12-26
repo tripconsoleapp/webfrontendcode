@@ -9,7 +9,7 @@ import { ItineraryBlock } from "@/lib/listing-draft";
 import { getHiddenGemsForDestination } from "@/lib/mock-activity-catalog";
 import { MEAL_LABELS } from "@/lib/meal-plan";
 import { MEAL_WINDOWS } from "@/lib/activity-plan";
-import { generateBlockId } from "@/lib/itinerary";
+import { findAvailableActivitiesForAddBlock, findAvailableMealsForAddBlock, generateBlockId } from "@/lib/itinerary";
 import { useIsDesktop } from "@/lib/use-is-desktop";
 import { cn } from "@/lib/cn";
 
@@ -17,18 +17,28 @@ type Mode = "pick" | "activity" | "meal" | "hidden_gem" | "custom";
 
 export function AddBlockDrawer({
   open,
-  destinationId,
+  destinationIds,
+  destinationNames,
   date,
-  dayIndex,
+  mealDateMap,
   existingActivitySourceIds,
   existingMealSourceIds,
   onClose,
   onAdd,
 }: {
   open: boolean;
-  destinationId: string;
+  /** Every destination this day touches, in order — a day can host more
+   *  than one since Phase 2c. Activity and hidden-gem discovery search
+   *  across all of them, never just the first (Phase 2c-fix). */
+  destinationIds: string[];
+  /** destinationId -> display name, for labeling results when the day has
+   *  more than one destination. */
+  destinationNames: Record<string, string>;
   date: string;
-  dayIndex: number;
+  /** legacy nights-only meal dayIndex -> real calendar date (Phase 2c-fix),
+   *  so meal availability is matched by actual date, never by comparing a
+   *  legacy dayIndex against the engine's calendar-based one. */
+  mealDateMap: Map<number, string>;
   existingActivitySourceIds: string[];
   existingMealSourceIds: string[];
   onClose: () => void;
@@ -41,21 +51,19 @@ export function AddBlockDrawer({
   const [customEnd, setCustomEnd] = useState("16:00");
   const [gemStart, setGemStart] = useState("15:30");
 
+  const showDestinationLabel = destinationIds.length > 1;
   const draft = getServicesDraft();
-  const availableActivities = useMemo(() => {
-    const dest = draft.activities.destinations.find((d) => d.destinationId === destinationId);
-    return (dest?.activities ?? []).filter((a) => a.date === date && !existingActivitySourceIds.includes(a.id));
-  }, [draft, destinationId, date, existingActivitySourceIds]);
-
-  const availableMeals = useMemo(
-    () =>
-      draft.restaurant.meals.filter(
-        (m) => m.dayIndex === dayIndex && m.status === "confirmed" && !existingMealSourceIds.includes(`${m.dayIndex}-${m.mealType}`)
-      ),
-    [draft, dayIndex, existingMealSourceIds]
+  const availableActivities = useMemo(
+    () => findAvailableActivitiesForAddBlock(destinationIds, draft.activities.destinations, date, existingActivitySourceIds),
+    [draft, destinationIds, date, existingActivitySourceIds]
   );
 
-  const gems = useMemo(() => getHiddenGemsForDestination(destinationId), [destinationId]);
+  const availableMeals = useMemo(
+    () => findAvailableMealsForAddBlock(draft.restaurant.meals, destinationIds, date, mealDateMap, existingMealSourceIds),
+    [draft, date, destinationIds, mealDateMap, existingMealSourceIds]
+  );
+
+  const gems = useMemo(() => destinationIds.flatMap((id) => getHiddenGemsForDestination(id)), [destinationIds]);
 
   function close() {
     setMode("pick");
@@ -63,8 +71,8 @@ export function AddBlockDrawer({
     onClose();
   }
 
-  function addActivity(activityId: string) {
-    const dest = draft.activities.destinations.find((d) => d.destinationId === destinationId);
+  function addActivity(activityId: string, activityDestinationId: string) {
+    const dest = draft.activities.destinations.find((d) => d.destinationId === activityDestinationId);
     const a = dest?.activities.find((x) => x.id === activityId);
     if (!a) return;
     onAdd({
@@ -72,7 +80,7 @@ export function AddBlockDrawer({
       type: "activity",
       title: a.name,
       subtitle: `${a.durationHours} ${a.durationHours === 1 ? "hour" : "hours"}`,
-      destinationId,
+      destinationId: activityDestinationId,
       date,
       startTime: a.startTime,
       endTime: a.endTime,
@@ -95,7 +103,7 @@ export function AddBlockDrawer({
       type: "meal",
       title: MEAL_LABELS[meal.mealType],
       subtitle: meal.restaurant?.name,
-      destinationId,
+      destinationId: meal.destinationId,
       date,
       startTime: start,
       endTime: end,
@@ -121,7 +129,7 @@ export function AddBlockDrawer({
       type: "hidden_gem",
       title: gem.name,
       subtitle: `${gem.type} · ${gem.durationLabel}`,
-      destinationId,
+      destinationId: gem.destinationId,
       date,
       startTime: gemStart,
       endTime,
@@ -139,7 +147,9 @@ export function AddBlockDrawer({
       id: generateBlockId(),
       type: "custom",
       title: customTitle.trim(),
-      destinationId,
+      // Custom blocks have no catalogued content to key off, so they keep
+      // the previous behavior of defaulting to the day's first destination.
+      destinationId: destinationIds[0],
       date,
       startTime: customStart,
       endTime: customEnd,
@@ -204,11 +214,13 @@ export function AddBlockDrawer({
                       No configured activities are available for this day. Add one from Services &rarr; Activities first.
                     </p>
                   )}
-                  {availableActivities.map((a) => (
-                    <button key={a.id} type="button" onClick={() => addActivity(a.id)} className="flex items-center justify-between gap-3 rounded-xl border border-navy/10 px-4 py-3 text-left transition-colors hover:border-orange/40">
+                  {availableActivities.map(({ activity: a, destinationId: aDestId }) => (
+                    <button key={a.id} type="button" onClick={() => addActivity(a.id, aDestId)} className="flex items-center justify-between gap-3 rounded-xl border border-navy/10 px-4 py-3 text-left transition-colors hover:border-orange/40">
                       <div>
                         <p className="font-body text-sm font-semibold text-navy">{a.name}</p>
-                        <p className="font-body text-xs text-text-grey">{a.startTime} &middot; {a.durationHours}h</p>
+                        <p className="font-body text-xs text-text-grey">
+                          {a.startTime} &middot; {a.durationHours}h{showDestinationLabel ? ` · ${destinationNames[aDestId] ?? ""}` : ""}
+                        </p>
                       </div>
                       <span className="font-body text-sm font-semibold text-navy">{formatCurrency(a.total)}</span>
                     </button>
@@ -227,7 +239,10 @@ export function AddBlockDrawer({
                     <button key={`${m.dayIndex}-${m.mealType}`} type="button" onClick={() => addMeal(`${m.dayIndex}-${m.mealType}`)} className="flex items-center justify-between gap-3 rounded-xl border border-navy/10 px-4 py-3 text-left transition-colors hover:border-orange/40">
                       <div>
                         <p className="font-body text-sm font-semibold text-navy">{MEAL_LABELS[m.mealType]}</p>
-                        <p className="font-body text-xs text-text-grey">{m.restaurant?.name}</p>
+                        <p className="font-body text-xs text-text-grey">
+                          {m.restaurant?.name}
+                          {showDestinationLabel ? ` · ${destinationNames[m.destinationId] ?? m.destinationName}` : ""}
+                        </p>
                       </div>
                       <span className="font-body text-sm font-semibold text-navy">{formatCurrency(m.total)}</span>
                     </button>
@@ -246,7 +261,9 @@ export function AddBlockDrawer({
                     <button key={g.id} type="button" onClick={() => addGem(g.id)} className="flex items-center gap-3 rounded-xl border border-navy/10 px-4 py-3 text-left transition-colors hover:border-mint">
                       <div>
                         <p className="font-body text-sm font-semibold text-navy">{g.name}</p>
-                        <p className="font-body text-xs text-text-grey">{g.type} &middot; {g.durationLabel}</p>
+                        <p className="font-body text-xs text-text-grey">
+                          {g.type} &middot; {g.durationLabel}{showDestinationLabel ? ` · ${destinationNames[g.destinationId] ?? ""}` : ""}
+                        </p>
                       </div>
                     </button>
                   ))}

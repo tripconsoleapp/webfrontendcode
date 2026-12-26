@@ -6,10 +6,19 @@ import { motion } from "motion/react";
 import { Check, Edit3 } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import { MealInstance, MealMenuSelection, getBackendTripId, getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
-import { aggregateResponses, fitsGroup, getGuestResponses, parseMealKey, selectionsTotal } from "@/lib/meal-plan";
+import {
+  aggregateResponses,
+  buildMealDaySchedule,
+  describeMealSchedule,
+  fitsGroup,
+  getGuestResponses,
+  parseMealKey,
+  selectionsTotal,
+} from "@/lib/meal-plan";
 import { MealContextHeader } from "./meal-context-header";
 import { useAuth } from "@/lib/auth-context";
 import { useTripContext } from "@/lib/use-trip-context";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { ApiError } from "@/lib/api-client";
 import { replaceMealService } from "@/lib/meal-service-api";
 import { FormError } from "@/components/ui/form-error";
@@ -20,6 +29,7 @@ export function MealReview({ mealKey: key, template }: { mealKey: string; templa
   const templateQuery = template ? `?template=${template}` : "";
   const { authedFetch } = useAuth();
   const trip = useTripContext();
+  const { loading: scheduleLoading, result: schedule } = useHotelSchedule();
 
   const [meal, setMeal] = useState<MealInstance | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -39,6 +49,10 @@ export function MealReview({ mealKey: key, template }: { mealKey: string; templa
       </div>
     );
   }
+
+  const scheduleReady = !scheduleLoading && Boolean(schedule);
+  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.stops, schedule!.stays) : [];
+  const scheduleMeta = scheduleReady ? describeMealSchedule(meal, daySchedule) : null;
 
   const isGroup = meal.planningMode === "group";
   const responses = isGroup && meal.shareToken ? getGuestResponses(meal.shareToken) : [];
@@ -134,7 +148,13 @@ export function MealReview({ mealKey: key, template }: { mealKey: string; templa
         backHref={`/trips/create/services/restaurant/${key}/menu${templateQuery}`}
         backLabel="Back to menu"
         eyebrow="Review Meal"
-        meal={{ destinationName: meal.destinationName, dayIndex: meal.dayIndex, mealType: meal.mealType }}
+        meal={{
+          destinationName: meal.destinationName,
+          dayIndex: meal.dayIndex,
+          mealType: meal.mealType,
+          estimated: scheduleMeta?.estimated,
+          conflict: scheduleMeta?.conflict,
+        }}
       />
 
       <div>

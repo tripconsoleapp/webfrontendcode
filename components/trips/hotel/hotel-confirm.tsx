@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { ArrowRight, Check } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import {
   DestinationStay,
@@ -13,7 +13,8 @@ import {
   getServicesDraft,
   saveServicesDraft,
 } from "@/lib/listing-draft";
-import { buildStayPricing, nightsLabel } from "@/lib/hotel-stays";
+import { buildStayPricing, describeStaySchedule, evaluateBookingRevalidation, formatStayDate, nightsLabel } from "@/lib/hotel-stays";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { HotelContextHeader } from "./hotel-context-header";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -29,6 +30,14 @@ export function HotelConfirm({ destinationId, template }: { destinationId: strin
   const [stay, setStay] = useState<DestinationStay | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  // Phase 2d follow-up — explicit acknowledgement that the organizer has
+  // seen the engine's updated dates and wants to proceed with THOSE dates
+  // instead of whatever was stored when they started this booking. Reset
+  // whenever the underlying mismatch itself changes, so accepting one
+  // review never silently carries over to a later, different mismatch.
+  const [datesAccepted, setDatesAccepted] = useState(false);
+
+  const { loading: scheduleLoading, result: hotelSchedule } = useHotelSchedule();
 
   useEffect(() => {
     const draft = getServicesDraft();
@@ -36,6 +45,7 @@ export function HotelConfirm({ destinationId, template }: { destinationId: strin
       setPending(draft.hotel.pending);
     }
     setStay(draft.hotel.stays.find((s) => s.destinationId === destinationId) ?? null);
+    setDatesAccepted(false);
   }, [destinationId]);
 
   if (!pending || !stay) {
@@ -47,13 +57,41 @@ export function HotelConfirm({ destinationId, template }: { destinationId: strin
     );
   }
 
-  const pricing = buildStayPricing(pending.rooms, stay.nights);
+  const scheduleMeta = describeStaySchedule(stay, hotelSchedule?.stays ?? []);
+  const scheduledEntry = hotelSchedule?.stays.find((s) => s.destinationId === destinationId);
+
+  // "Has anything that would change this stay's dates changed since Hotel
+  // Overview last computed them?" is answered by recomputing the schedule
+  // fresh right now and comparing — a destination/date/route input change
+  // always shows up as a different checkIn/checkOut here, since the engine
+  // is a pure function of those inputs; no separate input-diffing needed.
+  const { canSubmit, needsReview, scheduleUnavailable, effectiveCheckIn, effectiveCheckOut, effectiveNights } = evaluateBookingRevalidation(
+    stay,
+    scheduleLoading,
+    hotelSchedule?.stays ?? null,
+    datesAccepted
+  );
+
+  // Pricing follows the dates actually about to be submitted — once the
+  // organizer accepts an updated range with a different night count, the
+  // total shown here (and written on submit) reflects that, never the
+  // stay's stale night count.
+  const pricing = buildStayPricing(pending.rooms, effectiveNights);
   const roomCount = pending.rooms.reduce((sum, r) => sum + r.quantity, 0);
   const guestsCovered = pending.rooms.reduce((sum, r) => sum + r.quantity * r.capacity, 0);
 
   async function handleAddToTrip() {
+    // Defensive re-check — the submit button is already disabled unless
+    // canSubmit is true, but never let a stale click (e.g. a race between
+    // the schedule resolving and a queued click) slip a booking through
+    // with dates the organizer hasn't actually reviewed.
+    if (!canSubmit) return;
+
     let updatedStay: DestinationStay = {
       ...stay!,
+      checkIn: effectiveCheckIn,
+      checkOut: effectiveCheckOut,
+      nights: effectiveNights,
       status: "booked",
       hotel: pending!.hotel,
       rooms: pending!.rooms,
@@ -116,7 +154,18 @@ export function HotelConfirm({ destinationId, template }: { destinationId: strin
         backHref={`/trips/create/services/hotel/${destinationId}/${pending.hotel.id}/rooms${templateQuery}`}
         backLabel="Back to rooms"
         eyebrow="Select Hotels · Confirm"
-        stay={{ destinationName: stay.destinationName, checkIn: stay.checkIn, checkOut: stay.checkOut, nights: stay.nights }}
+        stay={{
+          destinationName: stay.destinationName,
+          // Mirrors the check-in/check-out cards below: once the organizer
+          // accepts an updated date range, every date shown on this screen
+          // reflects what's actually about to be submitted, not the stale
+          // stored values.
+          checkIn: effectiveCheckIn,
+          checkOut: effectiveCheckOut,
+          nights: effectiveNights,
+          estimated: scheduleMeta?.estimated,
+          conflict: scheduleMeta?.conflict,
+        }}
       />
 
       <div>
@@ -134,11 +183,11 @@ export function HotelConfirm({ destinationId, template }: { destinationId: strin
           <div className="grid grid-cols-2 gap-4 rounded-2xl border border-navy/10 p-5 sm:grid-cols-4">
             <div>
               <p className="font-body text-xs uppercase tracking-wide text-text-grey">Check-in</p>
-              <p className="font-body text-sm font-semibold text-navy">{new Date(stay.checkIn).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</p>
+              <p className="font-body text-sm font-semibold text-navy">{new Date(effectiveCheckIn).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</p>
             </div>
             <div>
               <p className="font-body text-xs uppercase tracking-wide text-text-grey">Check-out</p>
-              <p className="font-body text-sm font-semibold text-navy">{new Date(stay.checkOut).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</p>
+              <p className="font-body text-sm font-semibold text-navy">{new Date(effectiveCheckOut).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</p>
             </div>
             <div>
               <p className="font-body text-xs uppercase tracking-wide text-text-grey">Rooms</p>
@@ -189,12 +238,46 @@ export function HotelConfirm({ destinationId, template }: { destinationId: strin
               </div>
             )}
 
+            {scheduleLoading && (
+              <p className="mt-4 font-body text-xs text-text-grey">Checking the latest trip schedule&hellip;</p>
+            )}
+
+            {!scheduleLoading && scheduleUnavailable && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl bg-navy/[0.04] px-4 py-3">
+                <AlertTriangle size={14} className="mt-0.5 shrink-0 text-text-grey" />
+                <p className="font-body text-sm text-text-grey">
+                  We couldn&rsquo;t verify this stay&rsquo;s dates against your current trip schedule right now, so booking is
+                  paused rather than risk saving the wrong dates. Go back and reopen this step to try again.
+                </p>
+              </div>
+            )}
+
+            {needsReview && (
+              <div className="mt-4 flex flex-col gap-2 rounded-xl bg-orange/10 px-4 py-3">
+                <p className="flex items-center gap-1.5 font-body text-sm font-semibold text-orange">
+                  <AlertTriangle size={14} /> Your trip schedule has changed
+                </p>
+                <p className="font-body text-sm text-navy/80">
+                  You selected dates for {formatStayDate(stay.checkIn)} &ndash; {formatStayDate(stay.checkOut)}, but your trip
+                  now schedules this stay for {formatStayDate(scheduledEntry!.checkIn)} &ndash; {formatStayDate(scheduledEntry!.checkOut)}
+                  {scheduledEntry!.estimated ? " (estimated)" : ""}. Review the updated dates before continuing.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDatesAccepted(true)}
+                  className="mt-1 w-fit rounded-full border border-orange px-4 py-2 font-body text-sm font-semibold text-orange transition-colors hover:bg-orange/10"
+                >
+                  Use updated dates and continue
+                </button>
+              </div>
+            )}
+
             <motion.button
               type="button"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
+              whileHover={canSubmit ? { y: -1 } : undefined}
+              whileTap={canSubmit ? { scale: 0.98 } : undefined}
               onClick={handleAddToTrip}
-              disabled={submitting}
+              disabled={submitting || !canSubmit}
               className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full bg-orange px-6 py-3 font-body text-sm font-semibold text-white transition-colors hover:bg-orange/90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Check size={15} />{" "}

@@ -40,7 +40,10 @@ export function ItineraryReview({ template }: { template?: string }) {
   }
 
   const services = getServicesDraft();
-  const destinationCount = new Set(itinerary.days.map((d) => d.destinationId)).size;
+  // destinationIds (plural) so a multi-destination day doesn't undercount
+  // (Phase 2c) — falls back to the singular field for an itinerary
+  // generated before that phase.
+  const destinationCount = new Set(itinerary.days.flatMap((d) => d.destinationIds ?? [d.destinationId])).size;
   const errorCount = itinerary.days.reduce((sum, d) => sum + d.conflicts.filter((c) => c.level === "error").length, 0);
   const warningCount = itinerary.days.reduce((sum, d) => sum + d.conflicts.filter((c) => c.level === "warning").length, 0);
   const hasErrors = itineraryHasBlockingErrors(itinerary);
@@ -52,10 +55,15 @@ export function ItineraryReview({ template }: { template?: string }) {
   const vehicleCost = services.vehicle.configured ? services.vehicle.vehicles.reduce((sum, v) => sum + v.price, 0) : 0;
   const itineraryCost = itineraryTotalCost(itinerary);
 
-  const orderStale = isItineraryOrderStale(itinerary, trip.stops.map((s) => s.id));
+  // allStops (not stops) — the itinerary now includes day-visit
+  // destinations too (Phase 2c), so both checks below must compare
+  // against the full current order/count, not just the overnight-filtered
+  // one, or they'd show stale/incomplete forever for any trip with a
+  // day-visit destination.
+  const orderStale = isItineraryOrderStale(itinerary, trip.allStops.map((s) => s.id));
 
   const coverage = [
-    { label: "All destinations covered", pass: destinationCount === trip.stops.length },
+    { label: "All destinations covered", pass: destinationCount === trip.allStops.length },
     { label: "Itinerary matches current destination order", pass: !orderStale },
     { label: "Transport scheduled", pass: transportScheduled },
     { label: "Activities scheduled", pass: activitiesConfigured },

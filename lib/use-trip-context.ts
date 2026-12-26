@@ -18,11 +18,33 @@ export interface TripContext {
   participantBreakdown: ParticipantBreakdownEntry[];
   startDate: string;
   endDate: string;
+  /** "HH:MM" — optional and additive (Phase 2b), straight from
+   *  BasicsSummary.startTime/returnDeadline. Undefined for any draft saved
+   *  before Phase 2b, or when the organizer never set one — a consumer
+   *  must treat that as "no confirmed value", never invent one. These map
+   *  directly onto lib/trip-schedule.ts's TripScheduleInput.startTime /
+   *  .returnDeadline, the only two fields of that input Trip Basics is
+   *  responsible for; `nextDayResumeTime` is a distinct, separately
+   *  configured value that Trip Basics does not collect. */
+  startTime?: string;
+  returnDeadline?: string;
   dateRangeLabel: string;
   routeLabel: string;
   /** Overnight destinations only (nights > 0), in route order — the source
-   *  of truth for which stops the Hotel flow needs to walk through. */
+   *  of truth for which stops the Hotel flow (and today, the itinerary/meal/
+   *  activity day generators) need to walk through. `DestinationsSummary.stops`
+   *  itself now also holds day-visit destinations (Phase 1 of the duration/
+   *  visit-time rework — see destinations-flow.tsx), so this filters back
+   *  down to overnight-only here, keeping every existing consumer's input
+   *  exactly as it was before that change. */
   stops: DestinationStopSummary[];
+  /** Every destination, including day-visits (`nights === 0`) — Phase 2c.
+   *  The Itinerary flow uses this (not `stops` above) so day-visit
+   *  destinations actually appear in the generated itinerary; Hotel,
+   *  Restaurant and Activity keep reading `stops` unchanged, since
+   *  accommodation/meal/activity planning still only applies to overnight
+   *  stops. Same underlying array as `stops`, just unfiltered. */
+  allStops: DestinationStopSummary[];
   startLocationId: string;
   startLocationName: string;
   /** Optional and additive (Phase C.1) — undefined for an older draft or a
@@ -44,9 +66,12 @@ const EMPTY: TripContext = {
   participantBreakdown: [],
   startDate: "",
   endDate: "",
+  startTime: undefined,
+  returnDeadline: undefined,
   dateRangeLabel: "",
   routeLabel: "",
   stops: [],
+  allStops: [],
   startLocationId: "",
   startLocationName: "",
   startLocationLat: undefined,
@@ -69,12 +94,15 @@ export function useTripContext(): TripContext {
       participantBreakdown: basics?.participantBreakdown ?? [],
       startDate: basics?.startDate ?? "",
       endDate: basics?.endDate ?? "",
+      startTime: basics?.startTime,
+      returnDeadline: basics?.returnDeadline,
       dateRangeLabel:
         basics?.startDate && basics?.endDate
           ? formatDateRange(basics.startDate, basics.endDate)
           : "",
       routeLabel: destinations?.routeLabel ?? "",
-      stops: destinations?.stops ?? [],
+      stops: (destinations?.stops ?? []).filter((s) => s.nights > 0),
+      allStops: destinations?.stops ?? [],
       startLocationId: destinations?.startLocationId ?? "",
       startLocationName: destinations?.startLocationName ?? "",
       startLocationLat: destinations?.startLocationLat,

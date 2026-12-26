@@ -3,15 +3,27 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "motion/react";
-import { ArrowRight, Check, Minus } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Minus } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
+import { useTripContext } from "@/lib/use-trip-context";
+import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { MealInstance, getReviewReturnHref, getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
-import { MEAL_LABELS, MEAL_TYPES, mealCounts, mealKey, mealPlanTotal } from "@/lib/meal-plan";
+import {
+  MEAL_LABELS,
+  MEAL_TYPES,
+  buildMealDaySchedule,
+  describeMealSchedule,
+  mealCounts,
+  mealKey,
+  mealPlanTotal,
+} from "@/lib/meal-plan";
 import { MealContextHeader } from "./meal-context-header";
 
 export function MealsSummary({ template }: { template?: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
+  const trip = useTripContext();
+  const { loading: scheduleLoading, result: schedule } = useHotelSchedule();
   const templateQuery = template ? `?template=${template}` : "";
 
   const [meals, setMeals] = useState<MealInstance[] | null>(null);
@@ -19,6 +31,13 @@ export function MealsSummary({ template }: { template?: string }) {
   useEffect(() => {
     setMeals(getServicesDraft().restaurant.meals);
   }, []);
+
+  // Phase 2e-d: same suppression rule as the Meal Planning Hub — while
+  // loading or if the fetch failed, `scheduleReady` stays false and
+  // mealSchedule() returns null for every meal, never a false conflict.
+  const scheduleReady = !scheduleLoading && Boolean(schedule);
+  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.stops, schedule!.stays) : [];
+  const mealSchedule = (m: MealInstance) => (scheduleReady ? describeMealSchedule(m, daySchedule) : null);
 
   if (!meals) {
     return (
@@ -99,6 +118,12 @@ export function MealsSummary({ template }: { template?: string }) {
                         </p>
                         {m.status === "confirmed" && (
                           <p className="font-body text-xs text-text-grey/70">{m.participantCount} meals</p>
+                        )}
+                        {m.status === "confirmed" && mealSchedule(m)?.conflict && (
+                          <p className="mt-1 flex items-start gap-1 font-body text-[11px] text-orange">
+                            <AlertTriangle size={11} className="mt-0.5 shrink-0" />
+                            Trip schedule changed since booking &mdash; not changed automatically.
+                          </p>
                         )}
                       </div>
                     </div>

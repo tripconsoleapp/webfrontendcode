@@ -6,7 +6,7 @@ import { motion, useReducedMotion, AnimatePresence } from "motion/react";
 import { Check, Compass, Sparkles } from "lucide-react";
 import { useTripContext } from "@/lib/use-trip-context";
 import { getItineraryDraft, getServicesDraft, saveItineraryDraft } from "@/lib/listing-draft";
-import { buildRoadLegsForItinerary, generateItinerary } from "@/lib/itinerary";
+import { buildReturnLegForItinerary, buildRoadLegsForItinerary, generateItinerary } from "@/lib/itinerary";
 
 type StageStatus = "pending" | "active" | "done";
 
@@ -41,7 +41,9 @@ export function ItineraryGeneration({ template }: { template?: string }) {
     }
 
     const stages: Stage[] = [
-      { id: "validate", label: "Validating destinations", run: () => trip.stops.length > 0 },
+      // allStops (not stops) so a trip made entirely of day-visit
+      // destinations (nights === 0) still validates — Phase 2c.
+      { id: "validate", label: "Validating destinations", run: () => trip.allStops.length > 0 },
       { id: "sync", label: "Syncing services", run: () => true },
       { id: "timeline", label: "Generating day timeline", run: () => true },
       { id: "schedule", label: "Checking schedule for conflicts", run: () => true },
@@ -61,24 +63,27 @@ export function ItineraryGeneration({ template }: { template?: string }) {
         await new Promise((r) => setTimeout(r, shouldReduce ? 0 : 280));
         if (stages[i].id === "timeline") {
           const services = getServicesDraft();
-          // Same OSRM-backed lib/routing.ts call the Destinations & Route
+          // Same OSRM-backed lib/routing.ts calls the Destinations & Route
           // page already uses — reused here so the generated itinerary's
           // travel blocks agree with that page's figures instead of
-          // falling back to the straight-line estimate.
-          const roadLegs = await buildRoadLegsForItinerary(
-            trip.startLocationLat,
-            trip.startLocationLng,
-            trip.stops,
-            roadLegsController.signal
-          );
+          // falling back to the straight-line estimate. allStops (not
+          // stops) so day-visit destinations get a leg too — Phase 2c.
+          const [roadLegs, returnLeg] = await Promise.all([
+            buildRoadLegsForItinerary(trip.startLocationLat, trip.startLocationLng, trip.allStops, roadLegsController.signal),
+            buildReturnLegForItinerary(trip.allStops[trip.allStops.length - 1], trip.startLocationLat, trip.startLocationLng, roadLegsController.signal),
+          ]);
           if (cancelled) return;
           generated = generateItinerary({
-            stops: trip.stops,
+            stops: trip.allStops,
             startDate: trip.startDate,
+            endDate: trip.endDate,
+            startTime: trip.startTime,
+            returnDeadline: trip.returnDeadline,
             startLocationId: trip.startLocationId,
             startLocationName: trip.startLocationName,
             services,
             roadLegs,
+            returnLeg,
           });
         }
       }
@@ -97,8 +102,11 @@ export function ItineraryGeneration({ template }: { template?: string }) {
     };
   }, [
     trip.ready,
-    trip.stops,
+    trip.allStops,
     trip.startDate,
+    trip.endDate,
+    trip.startTime,
+    trip.returnDeadline,
     trip.startLocationId,
     trip.startLocationName,
     trip.startLocationLat,

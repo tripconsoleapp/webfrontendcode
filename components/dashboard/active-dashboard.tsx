@@ -1,11 +1,11 @@
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
+import { PlanEntry } from "@/components/dashboard/plan-entry";
 import { ServiceCollection } from "@/components/dashboard/service-collection";
 import { PilgrimageBanner } from "@/components/dashboard/pilgrimage-banner";
 import { YourTrips } from "@/components/dashboard/your-trips";
 import { RecommendationRail } from "@/components/dashboard/recommendation-rail";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
-import { Trip } from "@/lib/mock-trips";
-import { getMostRecentDraft } from "@/lib/user-trips";
+import { getDraftRow, getNextTripRow, type PlanTripRow } from "@/lib/plan/trips";
 import { Template, getTemplateById } from "@/lib/mock-templates";
 
 const RECOMMENDED_IDS = [
@@ -22,22 +22,12 @@ export function ActiveDashboard({
 }: {
   name: string;
   avatarInitials: string;
-  trips: Trip[];
+  trips: PlanTripRow[];
 }) {
-  const draftTrip = getMostRecentDraft(trips);
-
-  // No draft → surface the next confirmed trip in the hero instead of a
-  // generic greeting: the nearest trip that hasn't started yet, or (this
-  // demo's dates are fixed in the past relative to "today") the most
-  // recently dated one as a fallback so the hero never has nothing to show.
-  const nonDraftTrips = trips.filter((trip) => trip.status !== "draft");
-  const upcomingTrips = nonDraftTrips
-    .filter((trip) => new Date(trip.startDate).getTime() >= Date.now())
-    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
-  const mostRecentTrip = nonDraftTrips
-    .slice()
-    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-  const nextTrip = draftTrip ? null : upcomingTrips[0] ?? mostRecentTrip ?? null;
+  const draftTrip = getDraftRow(trips);
+  // No draft → surface the next upcoming request in the hero instead of a
+  // generic greeting — see lib/plan/trips.ts's getNextTripRow.
+  const nextTrip = draftTrip ? null : getNextTripRow(trips);
 
   const recommended = RECOMMENDED_IDS.map(getTemplateById).filter(
     (template): template is Template => Boolean(template)
@@ -49,22 +39,25 @@ export function ActiveDashboard({
          search panel moved into the Bus ticket card below). */}
       <DashboardHero name={name} avatarInitials={avatarInitials} roleLabel="Organizer" draftTrip={draftTrip} nextTrip={nextTrip} />
 
-      {/* 2. Book a single service (now includes Bus ticket) */}
+      {/* 2. Plan a trip — the three KTDC-mandated entry points */}
+      <PlanEntry />
+
+      {/* 3. Book a single service (now includes Bus ticket) */}
       <ScrollReveal>
         <ServiceCollection />
       </ScrollReveal>
 
-      {/* 3. Pilgrimage program */}
+      {/* 4. Pilgrimage program */}
       <ScrollReveal delay={0.05}>
         <PilgrimageBanner />
       </ScrollReveal>
 
-      {/* 4. Recommended for You */}
+      {/* 5. Recommended for You */}
       <ScrollReveal delay={0.1}>
         <RecommendationRail templates={recommended} />
       </ScrollReveal>
 
-      {/* 5. Your Trips */}
+      {/* 6. Your Trips */}
       <ScrollReveal delay={0.15}>
         <YourTrips trips={trips} />
       </ScrollReveal>

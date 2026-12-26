@@ -12,7 +12,17 @@ import {
   getServicesDraft,
   saveServicesDraft,
 } from "@/lib/listing-draft";
-import { reconcileStays, staySummaryCounts, stayNeedsAttention, totalGuestsCovered, nightsLabel } from "@/lib/hotel-stays";
+import {
+  computeHotelStayDates,
+  describeStaySchedule,
+  formatStayDate,
+  nightsLabel,
+  reconcileStays,
+  staySummaryCounts,
+  stayNeedsAttention,
+  totalGuestsCovered,
+  type HotelScheduleResult,
+} from "@/lib/hotel-stays";
 import { HotelContextHeader } from "./hotel-context-header";
 import { DestinationNavigator } from "./destination-navigator";
 import { SkipStayDialog } from "./skip-stay-dialog";
@@ -26,15 +36,31 @@ export function HotelOverview({ template }: { template?: string }) {
   const { authedFetch } = useAuth();
 
   const [stays, setStays] = useState<DestinationStay[] | null>(null);
+  const [schedule, setSchedule] = useState<HotelScheduleResult | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [skipTarget, setSkipTarget] = useState<DestinationStay | null>(null);
 
   useEffect(() => {
     if (!trip.ready) return;
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       const draft = getServicesDraft();
-      let reconciled = reconcileStays(draft.hotel.stays, trip.stops, trip.startDate);
+      const computedSchedule = await computeHotelStayDates({
+        allStops: trip.allStops,
+        tripStartDate: trip.startDate,
+        tripEndDate: trip.endDate,
+        startTime: trip.startTime,
+        returnDeadline: trip.returnDeadline,
+        startLocationId: trip.startLocationId,
+        startLocationName: trip.startLocationName,
+        startLocationLat: trip.startLocationLat,
+        startLocationLng: trip.startLocationLng,
+        signal: controller.signal,
+      });
+      if (cancelled) return;
+
+      let reconciled = reconcileStays(draft.hotel.stays, computedSchedule.stays);
 
       // Backend is authoritative once a real trip exists — recover any
       // hotel selections already persisted there (e.g. after a refresh
@@ -61,10 +87,12 @@ export function HotelOverview({ template }: { template?: string }) {
         hotel: { ...draft.hotel, stays: reconciled, configured: reconciled.length > 0 && reconciled.every((s) => s.status !== "pending") },
       });
       setStays(reconciled);
+      setSchedule(computedSchedule);
       setFocusId((current) => current ?? reconciled.find((s) => s.status === "pending")?.destinationId ?? reconciled[0]?.destinationId ?? null);
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.ready]);
@@ -103,6 +131,8 @@ export function HotelOverview({ template }: { template?: string }) {
   const focus = stays.find((s) => s.destinationId === focusId) ?? stays[0];
   const flaggedIds = new Set(stays.filter((s) => stayNeedsAttention(s, trip.passengerCount)).map((s) => s.destinationId));
   const focusNeedsAttention = focus ? flaggedIds.has(focus.destinationId) : false;
+  const focusMeta = focus ? describeStaySchedule(focus, schedule?.stays ?? []) : null;
+  const focusConflict = focusMeta?.conflict ?? null;
 
   function persist(next: DestinationStay[]) {
     const draft = getServicesDraft();
@@ -180,6 +210,15 @@ export function HotelOverview({ template }: { template?: string }) {
         )}
       </div>
 
+      {schedule?.status === "unavailable" && (
+        <div className="flex items-start gap-2 rounded-xl bg-navy/[0.04] px-4 py-3">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-text-grey" />
+          <p className="font-body text-sm text-text-grey">
+            Your trip&rsquo;s start date isn&rsquo;t set yet, so the dates below are rough placeholders, not a real schedule.
+          </p>
+        </div>
+      )}
+
       <DestinationNavigator stays={stays} activeId={focus?.destinationId} onSelect={setFocusId} needsAttention={flaggedIds} />
 
       <motion.div
@@ -208,7 +247,18 @@ export function HotelOverview({ template }: { template?: string }) {
                     : "Needs a decision"}
             </p>
             <h2 className="mt-1 font-heading text-xl font-semibold text-navy">{focus.destinationName}</h2>
-            <p className="mt-0.5 font-body text-sm text-text-grey">{nightsLabel(focus.nights)}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 font-body text-sm text-text-grey">
+              {nightsLabel(focus.nights)}
+              {focus.checkIn && focus.checkOut && (
+                <>
+                  <span className="text-navy/20">&middot;</span>
+                  {formatStayDate(focus.checkIn)} &ndash; {formatStayDate(focus.checkOut)}
+                </>
+              )}
+              {focus.status !== "booked" && focusMeta?.estimated && (
+                <span className="rounded-full bg-navy/[0.06] px-2 py-0.5 font-body text-xs font-medium text-text-grey">Estimated</span>
+              )}
+            </p>
           </div>
 
           {focus.status === "booked" && focus.hotel && (
@@ -224,6 +274,20 @@ export function HotelOverview({ template }: { template?: string }) {
             <p className="font-body text-sm text-destructive">
               This stay&rsquo;s rooms cover {totalGuestsCovered(focus.rooms)} of {trip.passengerCount} travelers &mdash;
               add more rooms to cover the rest of the group.
+            </p>
+          </motion.div>
+        )}
+
+        {focusConflict && (
+          <motion.div variants={item} className="mt-4 rounded-xl bg-orange/10 px-4 py-3">
+            <p className="flex items-center gap-1.5 font-body text-sm font-semibold text-orange">
+              <AlertTriangle size={14} /> Booked dates no longer match your trip schedule
+            </p>
+            <p className="mt-1 font-body text-sm text-navy/80">
+              Booked for {formatStayDate(focus.checkIn)} &ndash; {formatStayDate(focus.checkOut)}, but your trip now schedules this
+              stay for {formatStayDate(focusConflict.scheduledCheckIn)} &ndash; {formatStayDate(focusConflict.scheduledCheckOut)}
+              {focusConflict.estimated ? " (estimated)" : ""}. Your booking hasn&rsquo;t been changed &mdash; review it and update
+              the hotel if needed.
             </p>
           </motion.div>
         )}

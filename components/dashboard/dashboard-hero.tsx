@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Bell, Search } from "lucide-react";
-import { Trip, getTripActionHref } from "@/lib/mock-trips";
+import type { PlanTripRow } from "@/lib/plan/trips";
 
 const UNREAD_NOTIFICATIONS = 3;
 
@@ -32,11 +32,11 @@ function daysUntil(dateStr: string) {
 }
 
 /** Three distinct hero states, driven entirely by real trip data (no
- *  per-state flags): a draft in progress always wins ("Continue where
- *  you left off"); otherwise the next upcoming confirmed trip ("Track
- *  Trip"); otherwise the brand-new, zero-trips welcome. See
- *  active-dashboard.tsx / empty-dashboard.tsx for how draftTrip/nextTrip
- *  are derived from the trips list. */
+ *  per-state flags): an in-progress /plan draft always wins ("Continue
+ *  where you left off"); otherwise the next upcoming request ("Your next
+ *  trip"); otherwise the brand-new, zero-trips welcome. See
+ *  lib/plan/trips.ts's getDraftRow/getNextTripRow for how draftTrip/
+ *  nextTrip are derived. */
 export function DashboardHero({
   name,
   avatarInitials,
@@ -47,28 +47,29 @@ export function DashboardHero({
   name: string;
   avatarInitials: string;
   roleLabel: string;
-  draftTrip: Trip | null;
-  nextTrip?: Trip | null;
+  draftTrip: PlanTripRow | null;
+  nextTrip?: PlanTripRow | null;
 }) {
   const shouldReduce = useReducedMotion();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
 
   const mode: "draft" | "next" | "new" = draftTrip ? "draft" : nextTrip ? "next" : "new";
-  const heroImage = (draftTrip ?? nextTrip)?.imageUrl || FALLBACK_IMAGE;
-  const stepNumber = draftTrip && typeof draftTrip.progress === "number" ? Math.max(1, Math.min(5, Math.ceil(draftTrip.progress / 20))) : null;
-  const nextDays = nextTrip ? daysUntil(nextTrip.startDate) : null;
+  const heroImage = FALLBACK_IMAGE;
+  const nextDays = nextTrip?.startDate ? daysUntil(nextTrip.startDate) : null;
 
   const eyebrow = mode === "draft" ? "Continue where you left off" : mode === "next" ? "Your next trip" : "Welcome to TripConsole";
-  const headline = mode === "draft" ? draftTrip!.name : mode === "next" ? nextTrip!.name : `Good morning, ${name}`;
+  const headline = mode === "draft" ? draftTrip!.title : mode === "next" ? nextTrip!.title : `Good morning, ${name}`;
   const paragraph =
     mode === "draft"
-      ? draftTrip!.location
+      ? draftTrip!.startDate
+        ? `${formatTripDate(draftTrip!.startDate)} · ${draftTrip!.groupSize || 0} travellers`
+        : "Your places and dates are saved — pick up where you left off."
       : mode === "next"
-        ? `${formatTripDate(nextTrip!.startDate)} · ${nextDays! > 0 ? `${nextDays} days to go` : nextDays === 0 ? "Today" : "Trip in progress"}`
+        ? `${nextTrip!.startDate ? formatTripDate(nextTrip!.startDate) : "Date not set"} · ${nextDays! > 0 ? `${nextDays} days to go` : nextDays === 0 ? "Today" : "Trip in progress"}`
         : "Create your first professional trip listing and bring every service together.";
-  const primaryLabel = mode === "draft" ? "Continue Setup" : mode === "next" ? "Track Trip" : "Create Your First Listing";
-  const primaryHref = mode === "draft" ? getTripActionHref(draftTrip!) : mode === "next" ? getTripActionHref(nextTrip!) : "/trips/new";
+  const primaryLabel = mode === "draft" ? draftTrip!.actionLabel : mode === "next" ? nextTrip!.actionLabel : "Create Your First Listing";
+  const primaryHref = mode === "draft" ? draftTrip!.actionHref : mode === "next" ? nextTrip!.actionHref : "/trips/new";
 
   const fadeUp = shouldReduce
     ? { hidden: { opacity: 1, y: 0 }, show: { opacity: 1, y: 0 } }
@@ -141,17 +142,6 @@ export function DashboardHero({
             <h1 className="mt-2 font-serif text-[42px] leading-[0.98] text-white sm:text-[56px] lg:text-[60px]">{headline}</h1>
             <p className="mt-3 max-w-md font-body text-base text-white/80">{paragraph}</p>
           </motion.div>
-
-          {mode === "draft" && stepNumber !== null && (
-            <motion.div variants={fadeUp} className="mt-5 max-w-xs">
-              <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/25">
-                <div className="h-full rounded-full bg-orange transition-all duration-500" style={{ width: `${draftTrip!.progress}%` }} />
-              </div>
-              <p className="mt-2 font-body text-xs text-white/75">
-                Step {stepNumber} of 5 &middot; {draftTrip!.currentStepLabel ?? "Trip setup"}
-              </p>
-            </motion.div>
-          )}
 
           <motion.div variants={fadeUp} className="mt-6 flex flex-wrap items-center gap-4">
             <Link

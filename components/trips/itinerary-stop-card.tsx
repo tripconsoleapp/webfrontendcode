@@ -14,6 +14,13 @@ export interface DestinationStop {
   lng: number;
   nights: number;
   overnight: boolean;
+  /** Estimated or user-set time spent AT this destination, in minutes —
+   *  independent of `nights`/`overnight`. Optional: absent for any stop
+   *  restored from a source that predates this field (e.g. a backend row,
+   *  which doesn't store it yet) or not yet given a value. */
+  visitMinutes?: number;
+  /** True until the user explicitly edits `visitMinutes`. */
+  visitMinutesIsEstimate?: boolean;
   /** The real backend TripDestination.id once this stop has been persisted
    *  (Start-from-Scratch trips only — see lib/destination-api.ts). Absent
    *  for template/pilgrimage/scheduled drafts, which don't persist

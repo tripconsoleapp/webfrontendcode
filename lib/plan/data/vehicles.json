@@ -1,0 +1,67 @@
+[
+  {
+    "id": "tempo-17",
+    "name": "17-seater tempo traveller",
+    "seats": 17,
+    "ratePerKm": 28,
+    "minKmPerDay": 250,
+    "driverBattaPerDay": 400,
+    "nightHaltCharge": 300,
+    "tollPer100Km": 50,
+    "largeBusRestricted": false,
+    "verified": false,
+    "fieldNote": "replace with partner rate"
+  },
+  {
+    "id": "minibus-26",
+    "name": "26-seater mini bus",
+    "seats": 26,
+    "ratePerKm": 35,
+    "minKmPerDay": 250,
+    "driverBattaPerDay": 450,
+    "nightHaltCharge": 350,
+    "tollPer100Km": 60,
+    "largeBusRestricted": false,
+    "verified": false,
+    "fieldNote": "replace with partner rate"
+  },
+  {
+    "id": "bus-35",
+    "name": "35-seater bus",
+    "seats": 35,
+    "ratePerKm": 40,
+    "minKmPerDay": 280,
+    "driverBattaPerDay": 500,
+    "nightHaltCharge": 400,
+    "tollPer100Km": 70,
+    "largeBusRestricted": false,
+    "verified": false,
+    "fieldNote": "replace with partner rate"
+  },
+  {
+    "id": "bus-49-nonac",
+    "name": "49-seater bus non-AC",
+    "seats": 49,
+    "ratePerKm": 45,
+    "minKmPerDay": 300,
+    "driverBattaPerDay": 550,
+    "nightHaltCharge": 450,
+    "tollPer100Km": 80,
+    "largeBusRestricted": true,
+    "verified": false,
+    "fieldNote": "replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route"
+  },
+  {
+    "id": "bus-49-ac",
+    "name": "49-seater bus AC",
+    "seats": 49,
+    "ratePerKm": 55,
+    "minKmPerDay": 300,
+    "driverBattaPerDay": 600,
+    "nightHaltCharge": 500,
+    "tollPer100Km": 80,
+    "largeBusRestricted": true,
+    "verified": false,
+    "fieldNote": "replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route"
+  }
+]

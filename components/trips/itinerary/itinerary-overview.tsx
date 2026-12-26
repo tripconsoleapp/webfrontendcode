@@ -3,11 +3,18 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "motion/react";
-import { AlertTriangle, ArrowRight, Circle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Circle, Info } from "lucide-react";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { ItineraryDraft, getBackendTripId, getItineraryDraft, getServicesDraft, saveItineraryDraft } from "@/lib/listing-draft";
-import { buildRoadLegsForItinerary, dayPlannedMinutes, dayTotalCost, generateItinerary, isItineraryOrderStale } from "@/lib/itinerary";
+import {
+  buildReturnLegForItinerary,
+  buildRoadLegsForItinerary,
+  dayPlannedMinutes,
+  dayTotalCost,
+  generateItinerary,
+  isItineraryOrderStale,
+} from "@/lib/itinerary";
 import { ItineraryContextHeader, TravelerSummary } from "./itinerary-context-header";
 import { useAuth } from "@/lib/auth-context";
 import { findItineraryConfigurationSnapshot, type BackendTripService } from "@/lib/itinerary-service-api";
@@ -86,26 +93,39 @@ export function ItineraryOverview({ template }: { template?: string }) {
     );
   }
 
-  const destinationCount = new Set(itinerary.days.map((d) => d.destinationId)).size;
+  // destinationIds (plural) so a multi-destination day doesn't undercount —
+  // falls back to the singular field for an itinerary generated before
+  // Phase 2c.
+  const destinationCount = new Set(itinerary.days.flatMap((d) => d.destinationIds ?? [d.destinationId])).size;
   // The organizer reordered/added/removed a destination after this
   // itinerary was generated — never silently keep showing the old
   // sequence as current. Regeneration is an explicit action below, never
   // automatic, so a manually edited itinerary is never discarded unseen.
-  const stale = trip.ready && isItineraryOrderStale(itinerary, trip.stops.map((s) => s.id));
+  // allStops (not stops) — the itinerary now includes day-visit
+  // destinations too (Phase 2c), so staleness must compare against the
+  // full current order, not just the overnight-filtered one.
+  const stale = trip.ready && isItineraryOrderStale(itinerary, trip.allStops.map((s) => s.id));
 
   async function handleRegenerate() {
     setRegenerating(true);
     setRegenerateError(null);
     try {
       const services = getServicesDraft();
-      const roadLegs = await buildRoadLegsForItinerary(trip.startLocationLat, trip.startLocationLng, trip.stops);
+      const [roadLegs, returnLeg] = await Promise.all([
+        buildRoadLegsForItinerary(trip.startLocationLat, trip.startLocationLng, trip.allStops),
+        buildReturnLegForItinerary(trip.allStops[trip.allStops.length - 1], trip.startLocationLat, trip.startLocationLng),
+      ]);
       const fresh = generateItinerary({
-        stops: trip.stops,
+        stops: trip.allStops,
         startDate: trip.startDate,
+        endDate: trip.endDate,
+        startTime: trip.startTime,
+        returnDeadline: trip.returnDeadline,
         startLocationId: trip.startLocationId,
         startLocationName: trip.startLocationName,
         services,
         roadLegs,
+        returnLeg,
       });
       saveItineraryDraft(fresh);
       setItinerary(fresh);
@@ -165,6 +185,26 @@ export function ItineraryOverview({ template }: { template?: string }) {
         </div>
       )}
 
+      {/* Scheduling notices from the central engine (Phase 2c) — purely
+          informational, never a blocker: a missing start time/return
+          deadline or a tight return journey doesn't stop anyone from
+          continuing, it's just surfaced honestly instead of silently
+          assumed. */}
+      {itinerary.scheduleWarnings && itinerary.scheduleWarnings.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-navy/10 bg-navy/[0.02] p-5">
+          <p className="flex items-center gap-1.5 font-body text-sm font-semibold text-navy">
+            <Info size={14} /> {itinerary.feasible === false ? "Scheduling notices" : "Scheduling estimates used"}
+          </p>
+          <div className="flex flex-col gap-1.5">
+            {itinerary.scheduleWarnings.map((w, i) => (
+              <p key={i} className="font-body text-xs text-text-grey">
+                {w}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
       <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col">
         {itinerary.days.map((day) => {
           const timedBlocks = day.blocks.filter((b) => b.type !== "free_time" && b.type !== "stay");
@@ -172,6 +212,13 @@ export function ItineraryOverview({ template }: { template?: string }) {
           const errorCount = day.conflicts.filter((c) => c.level === "error").length;
           const warningCount = day.conflicts.filter((c) => c.level === "warning").length;
           const cost = dayTotalCost(day);
+          // Every destination arriving this day, not just the first
+          // (Phase 2c) — falls back to the single legacy name when this
+          // day only hosts a continuing stay or a checkout.
+          const destinationLabel =
+            day.stopSchedules && day.stopSchedules.length > 0
+              ? day.stopSchedules.map((s) => s.destinationName).join(" + ")
+              : day.destinationName;
 
           return (
             <motion.div key={day.dayIndex} variants={item} className="flex flex-col gap-3 border-b border-navy/10 py-6 first:pt-0 last:border-b-0">
@@ -179,7 +226,7 @@ export function ItineraryOverview({ template }: { template?: string }) {
                 <div>
                   <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Day {day.dayIndex}</p>
                   <h2 className="font-heading text-lg font-semibold text-navy">{formatDayDate(day.date)}</h2>
-                  <p className="font-body text-sm text-text-grey">{day.destinationName}</p>
+                  <p className="font-body text-sm text-text-grey">{destinationLabel}</p>
                 </div>
                 <div className="text-right">
                   {cost > 0 && <p className="font-heading text-base font-bold text-navy">{formatCurrency(cost)}</p>}

@@ -43,6 +43,92 @@ export function KsrtcSearchBar() {
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [popoverOpen]);
 
+  const PASSENGERS_MIN = 1;
+  const PASSENGERS_MAX = 6;
+  const [isEditingPassengers, setIsEditingPassengers] = useState(false);
+  const [passengersDraft, setPassengersDraft] = useState(String(passengers));
+  const [passengersError, setPassengersError] = useState<string | null>(null);
+  const passengersInputRef = useRef<HTMLInputElement>(null);
+  const passengersErrorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (passengersErrorTimeoutRef.current) clearTimeout(passengersErrorTimeoutRef.current);
+    };
+  }, []);
+
+  const passengersDraftAsNumber = Number(passengersDraft);
+  const effectivePassengers =
+    isEditingPassengers && passengersDraft.trim() !== "" && Number.isFinite(passengersDraftAsNumber)
+      ? passengersDraftAsNumber
+      : passengers;
+
+  function showPassengersError(message: string) {
+    setPassengersError(message);
+    if (passengersErrorTimeoutRef.current) clearTimeout(passengersErrorTimeoutRef.current);
+    passengersErrorTimeoutRef.current = setTimeout(() => setPassengersError(null), 2500);
+  }
+
+  function startEditingPassengers() {
+    setPassengersDraft(String(passengers));
+    setPassengersError(null);
+    setIsEditingPassengers(true);
+  }
+
+  function commitPassengers(): boolean {
+    const trimmed = passengersDraft.trim();
+    if (trimmed === "") {
+      showPassengersError("Enter a number");
+      return false;
+    }
+    const parsed = Number(trimmed);
+    if (Number.isNaN(parsed)) {
+      showPassengersError("Enter a valid number");
+      return false;
+    }
+    if (!Number.isInteger(parsed)) {
+      showPassengersError("Enter a whole number");
+      return false;
+    }
+    if (parsed < PASSENGERS_MIN) {
+      showPassengersError(`Minimum is ${PASSENGERS_MIN}`);
+      return false;
+    }
+    if (parsed > PASSENGERS_MAX) {
+      showPassengersError(`Maximum is ${PASSENGERS_MAX}`);
+      return false;
+    }
+    if (parsed !== passengers) setPassengers(parsed);
+    return true;
+  }
+
+  function stepPassengers(direction: 1 | -1) {
+    const next = Math.max(PASSENGERS_MIN, Math.min(PASSENGERS_MAX, effectivePassengers + direction));
+    setIsEditingPassengers(false);
+    setPassengersError(null);
+    setPassengers(next);
+  }
+
+  function handlePassengersKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (commitPassengers()) {
+        setIsEditingPassengers(false);
+      } else {
+        passengersInputRef.current?.select();
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setPassengersError(null);
+      setIsEditingPassengers(false);
+    }
+  }
+
+  function handlePassengersBlur() {
+    commitPassengers();
+    setIsEditingPassengers(false);
+  }
+
   function handleSwap() {
     setFromId(toId);
     setToId(fromId);
@@ -131,18 +217,55 @@ export function KsrtcSearchBar() {
           <div className="absolute left-0 top-full z-20 mt-2 flex items-center gap-3 rounded-xl border border-navy/10 bg-white px-4 py-3 shadow-[0_20px_45px_-20px_rgba(45,62,80,0.3)]">
             <button
               type="button"
-              onClick={() => setPassengers((p) => Math.max(1, p - 1))}
-              disabled={passengers <= 1}
+              onClick={() => stepPassengers(-1)}
+              disabled={effectivePassengers <= PASSENGERS_MIN}
               aria-label="Fewer passengers"
               className="flex h-7 w-7 items-center justify-center rounded-xl border border-navy/10 text-navy disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Minus size={12} />
             </button>
-            <span className="w-4 text-center font-body text-sm font-semibold text-navy">{passengers}</span>
+            <div className="relative flex items-center justify-center">
+              {isEditingPassengers ? (
+                <input
+                  ref={passengersInputRef}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={1}
+                  value={passengersDraft}
+                  autoFocus
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setPassengersDraft(e.target.value.replace(/\D/g, ""))}
+                  onKeyDown={handlePassengersKeyDown}
+                  onBlur={handlePassengersBlur}
+                  aria-label="Number of passengers"
+                  aria-invalid={passengersError ? true : undefined}
+                  className="w-6 rounded bg-white text-center font-body text-sm font-semibold text-navy outline-none ring-1 ring-navy/20 focus:ring-2 focus:ring-navy/40"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={startEditingPassengers}
+                  aria-label={`${passengers} passengers. Click to enter a value.`}
+                  className="w-4 rounded text-center font-body text-sm font-semibold text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+                >
+                  {passengers}
+                </button>
+              )}
+
+              {passengersError && (
+                <div
+                  role="alert"
+                  className="absolute left-1/2 top-full z-10 mt-1 w-max max-w-[8rem] -translate-x-1/2 rounded-md bg-destructive px-2 py-1 text-center font-body text-[11px] font-medium text-white shadow-md"
+                >
+                  {passengersError}
+                </div>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => setPassengers((p) => Math.min(6, p + 1))}
-              disabled={passengers >= 6}
+              onClick={() => stepPassengers(1)}
+              disabled={effectivePassengers >= PASSENGERS_MAX}
               aria-label="More passengers"
               className="flex h-7 w-7 items-center justify-center rounded-xl border border-navy/10 text-navy disabled:cursor-not-allowed disabled:opacity-40"
             >

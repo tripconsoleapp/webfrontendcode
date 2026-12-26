@@ -277,20 +277,57 @@ export interface BasicsSummary {
   participantBreakdown?: ParticipantBreakdownEntry[];
   startDate: string;
   endDate: string;
+  /** "HH:MM" — optional and additive (Phase 2b). Absent on any draft saved
+   *  before this phase, or when the organizer never set one; a consumer
+   *  must treat a missing value as "use a scheduling default", never as a
+   *  confirmed 00:00/08:00 start. Not sent to the backend (lib/trip-api.ts's
+   *  CreateTripInput/toCreateTripDto) — this is local-only, same as
+   *  destinations' visitMinutes. Maps directly onto
+   *  lib/trip-schedule.ts's TripScheduleInput.startTime. */
+  startTime?: string;
+  /** "HH:MM" — optional and additive (Phase 2b). The time the organizer
+   *  would prefer to be back at the start location by, on `endDate`. Absent
+   *  means no deadline was given — never assume a universal one. Local-only,
+   *  same as `startTime` above. Maps directly onto
+   *  lib/trip-schedule.ts's TripScheduleInput.returnDeadline. */
+  returnDeadline?: string;
 }
 
-/** One overnight destination as chosen in the Destinations step — only
- *  stops with nights > 0 are included, since a day visit needs no stay.
+/** One destination stop chosen in the Destinations step — day visits
+ *  (`nights === 0`) are included here too, for display/restoration; code
+ *  that specifically needs overnight-only stops (hotel generation, the
+ *  existing itinerary/meal/activity day generators) still filters on
+ *  `nights > 0` itself — see `useTripContext`'s `stops`.
  *  `lat`/`lng` are optional and additive (older saved drafts predate them)
  *  — when present, the Itinerary step can look up a real OSRM road leg for
  *  this stop instead of requiring it to be one of the fixed
- *  KERALA_LOCATIONS catalog entries. */
+ *  KERALA_LOCATIONS catalog entries.
+ *  `overnight`/`visitMinutes`/`visitMinutesIsEstimate` are optional and
+ *  additive (Phase 1 of the duration/visit-time rework) — absent on any
+ *  draft saved before this phase, so every reader must default them
+ *  (`overnight ?? nights > 0`, `visitMinutes` treated as "unknown/legacy"
+ *  when absent) rather than assume they're present. */
 export interface DestinationStopSummary {
   id: string;
   name: string;
   nights: number;
+  overnight?: boolean;
+  /** Estimated or user-set time spent AT this destination, in minutes —
+   *  independent of `nights`/`overnight` (hotel accommodation). Not yet
+   *  consumed by itinerary/meal/activity/hotel generation or sent to the
+   *  backend (`stayDurationHours`) — this phase only persists it. */
+  visitMinutes?: number;
+  /** True until the user explicitly edits `visitMinutes` — lets the UI
+   *  clearly label a value as an estimate vs. a user-confirmed one. */
+  visitMinutesIsEstimate?: boolean;
   lat?: number;
   lng?: number;
+  /** The real backend TripDestination.id (Start-from-Scratch trips only),
+   *  mirrored here purely so this stop can be matched back up after a
+   *  backend restore re-fetches `nights`/`overnight` authoritatively but
+   *  knows nothing about `visitMinutes` (that field isn't sent to the
+   *  backend — see destination-api.ts). Never sent anywhere itself. */
+  backendId?: string;
 }
 
 /** A short route label ("Kochi → Munnar") plus the real overnight stops,
@@ -361,13 +398,67 @@ export interface ItineraryConflict {
   blockIds: string[];
 }
 
+/** Phase 2c — one destination's own arrival/visit/departure timing for a
+ *  day it's touched on, straight from lib/trip-schedule.ts's
+ *  computeTripSchedule() output (ScheduledStop). Optional and additive:
+ *  absent on any itinerary generated before this phase. Attached to the
+ *  calendar day the destination actually ARRIVES on — a multi-night stay's
+ *  later nights/checkout day don't repeat it. */
+export interface ItineraryStopSchedule {
+  destinationId: string;
+  destinationName: string;
+  arrivalTime: string | null;
+  visitStartTime: string | null;
+  visitEndTime: string | null;
+  departureTime: string | null;
+  departureDate: string | null;
+  overnight: boolean;
+  nights: number;
+  visitMinutes: number;
+  visitMinutesIsEstimate: boolean;
+  status: "scheduled" | "unscheduled_missing_route" | "exceeds_trip_dates";
+  warnings: string[];
+}
+
 export interface ItineraryDay {
   dayIndex: number;
   date: string;
+  /** The first destination touched this day (arrival, or failing that a
+   *  continuing stay/checkout) — kept for backward compatibility with any
+   *  reader that assumes one destination per day. See `destinationIds` for
+   *  the full set when a day hosts more than one (Phase 2c). */
   destinationId: string;
   destinationName: string;
+  /** Every destination touched this day, in order (arrivals first, then
+   *  continuing stays, then checkouts) — supports multiple destinations
+   *  per calendar day (Phase 2c). Optional and additive: absent on any
+   *  itinerary generated before this phase, in which case it's always
+   *  equivalent to `[destinationId]`. */
+  destinationIds?: string[];
+  /** Per-destination arrival/visit/departure detail for every destination
+   *  that ARRIVES this day (Phase 2c) — optional and additive, see
+   *  ItineraryStopSchedule. */
+  stopSchedules?: ItineraryStopSchedule[];
   blocks: ItineraryBlock[];
   conflicts: ItineraryConflict[];
+}
+
+/** Mirrors lib/trip-schedule.ts's ReturnJourney, kept as a local shape
+ *  rather than importing that module's type, so listing-draft.ts (pure
+ *  storage/data shapes) doesn't depend on the scheduling engine module.
+ *  Optional and additive (Phase 2c) — absent on any itinerary generated
+ *  before this phase. */
+export interface ItineraryReturnJourney {
+  fromDestinationId: string | null;
+  distanceKm: number | null;
+  durationMin: number | null;
+  travelAvailable: boolean;
+  departureTime: string | null;
+  departureDate: string | null;
+  arrivalTime: string | null;
+  arrivalDate: string | null;
+  withinDeadline: boolean | null;
+  withinTripDates: boolean | null;
 }
 
 export interface ItineraryDraft {
@@ -380,6 +471,21 @@ export interface ItineraryDraft {
    *  bookkeeping, never the backend's own generated Trip.itinerarySnapshot
    *  — see that module's header comment for the full distinction. */
   backendId?: string;
+  /** The journey from the last destination back to the trip's start
+   *  location, as computed by lib/trip-schedule.ts (Phase 2c). Optional
+   *  and additive — absent on any itinerary generated before this phase,
+   *  or when the trip has no stops. */
+  returnJourney?: ItineraryReturnJourney;
+  /** Trip-level scheduling notices from computeTripSchedule (missing start
+   *  time/return deadline/visit duration, infeasible legs, etc.) — Phase
+   *  2c, optional and additive. Distinct from each day's own `conflicts`,
+   *  which are itinerary-editing conflicts (overlaps, tight gaps). */
+  scheduleWarnings?: string[];
+  /** Whether the central scheduling engine considers the whole trip
+   *  feasible (every stop reachable and dated within trip dates, return
+   *  journey resolvable and on time) — Phase 2c, optional and additive.
+   *  Never used to drop or alter anything; purely informational. */
+  feasible?: boolean;
 }
 
 export const DEFAULT_ITINERARY_DRAFT: ItineraryDraft = {
