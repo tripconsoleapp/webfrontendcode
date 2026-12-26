@@ -7,7 +7,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { formatCurrency, formatDateRange } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { getBackendTripId, getItineraryDraft, getServicesDraft, saveSubmittedTrip, ServicesDraft, ItineraryDraft } from "@/lib/listing-draft";
-import { computeTripCostBreakdown } from "@/lib/trip-operations";
+import { FACILITATION_CHARGE_LABEL, computeTripPricing } from "@/lib/trip-operations";
 import { CreateStepper } from "@/components/trips/create-stepper";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -50,7 +50,8 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
     );
   }
 
-  const cost = computeTripCostBreakdown(services);
+  const pricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
+  const cost = pricing.serviceTotals;
   const allConfirmed = confirmedTerms && confirmedAvailability && confirmedPolicy;
   const destinationNames = Array.from(new Set(itinerary.days.map((d) => d.destinationName)));
   const includedServices = [
@@ -161,10 +162,11 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
               <div className="flex items-center justify-between"><span className="text-text-grey">Stay</span><span>{cost.hotel > 0 ? formatCurrency(cost.hotel) : "—"}</span></div>
               <div className="flex items-center justify-between"><span className="text-text-grey">Meals</span><span>{cost.dining > 0 ? formatCurrency(cost.dining) : "—"}</span></div>
               <div className="flex items-center justify-between"><span className="text-text-grey">Activities</span><span>{cost.activities > 0 ? formatCurrency(cost.activities) : "—"}</span></div>
+              <div className="flex items-center justify-between"><span className="text-text-grey">{FACILITATION_CHARGE_LABEL}</span><span>{formatCurrency(pricing.facilitationCharge)}</span></div>
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-navy/10 pt-3">
               <span className="font-body text-sm font-semibold text-navy">Total</span>
-              <span className="font-heading text-xl font-bold text-navy">{formatCurrency(cost.total)}</span>
+              <span className="font-heading text-xl font-bold text-navy">{formatCurrency(pricing.total)}</span>
             </div>
           </div>
         </motion.div>

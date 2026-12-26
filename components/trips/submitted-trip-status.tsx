@@ -12,6 +12,7 @@ import { GROUP_STATE_LABELS, type PlanTripGroupState } from "@/lib/plan/trips";
 import { submittedTripState } from "@/lib/submitted-trips";
 import { fetchTrip, type BackendTrip } from "@/lib/trip-api";
 import { TripPlanSections, planTotal, type TripServiceRow } from "./trip-plan-sections";
+import { TripTotal, type BackendCost } from "./trip-total";
 
 const CHECK_EVERY_MS = 10000;
 
@@ -132,10 +133,7 @@ export function SubmittedTripStatus({ tripId }: { tripId: string }) {
           ))}
       </section>
 
-      <div className="flex items-center justify-between rounded-xl bg-navy/[0.03] p-4">
-        <p className="font-body text-sm text-text-grey">Total of your services</p>
-        <p className="font-heading text-xl font-bold text-navy">₹{Math.round(planTotal(trip.services)).toLocaleString("en-IN")}</p>
-      </div>
+      <TripTotal servicesTotal={planTotal(trip.services)} cost={trip.costSnapshot as BackendCost | null} />
 
       <TripPlanSections services={trip.services} />
     </div>
