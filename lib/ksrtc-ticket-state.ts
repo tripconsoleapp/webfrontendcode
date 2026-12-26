@@ -9,6 +9,7 @@
 
 import type { Transaction } from "./mock-wallet";
 import type { MockKsrtcTicket, TicketContactDetails, TicketPassenger, TicketPaymentMethod } from "./ksrtc-ticket-api";
+import { recordInboxBooking } from "./demo-inbox";
 
 const DRAFT_KEY = "tripconsole:ksrtc-ticket-draft";
 const TICKETS_KEY = "tripconsole:ksrtc-tickets-mock";
@@ -118,6 +119,18 @@ function writeAllTickets(all: Record<string, MockKsrtcTicket>) {
 }
 
 export function saveMockTicket(ticket: MockKsrtcTicket) {
+  if (ticket.status === "CONFIRMED")
+    recordInboxBooking({
+      reference: ticket.id,
+      kind: "ksrtc",
+      title: `KSRTC ${ticket.service.busType}`,
+      location: `${ticket.fromLabel} → ${ticket.toLabel}`,
+      serviceDate: `${ticket.service.journeyDate} ${ticket.service.departureTime}`,
+      customer: ticket.passengers[0]?.name ?? "—",
+      contact: ticket.contact.phone || ticket.contact.email,
+      quantity: `${ticket.passengers.length} seat${ticket.passengers.length === 1 ? "" : "s"}`,
+      amount: ticket.fare.totalAmount,
+    });
   const all = readAllTickets();
   all[ticket.id] = ticket;
   writeAllTickets(all);

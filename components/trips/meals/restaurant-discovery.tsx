@@ -12,6 +12,11 @@ import { MEAL_LABELS, fitsGroup, parseMealKey } from "@/lib/meal-plan";
 import { MealInstance, getServicesDraft, saveServicesDraft } from "@/lib/listing-draft";
 import { MealContextHeader } from "./meal-context-header";
 import { SkipMealDialog } from "./skip-meal-dialog";
+import { useSelectedTripTheme } from "@/lib/trip-theme-store";
+import { restaurantThemeMatch, themeFirst } from "@/lib/theme-services";
+import { ThemeFitBadge, ThemeServicesBanner } from "@/components/trips/theme-services-banner";
+import { ListingSourceNote } from "@/components/trips/listing-source-note";
+import { usePlannerListings } from "@/lib/backend-catalog";
 
 type SortKey = "best" | "rating" | "price-low" | "distance";
 
@@ -47,10 +52,15 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
   const [cuisines, setCuisines] = useState<Set<string>>(new Set());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [skipOpen, setSkipOpen] = useState(false);
+  const tripTheme = useSelectedTripTheme();
+  const [themePicksFirst, setThemePicksFirst] = useState(true);
+  const [themeOnly, setThemeOnly] = useState(false);
 
+  const sampleRestaurants = useMemo(() => getRestaurantsForDestination(destinationId), [destinationId]);
+  const { items: placeRestaurants, source: listingSource } = usePlannerListings("restaurant", destinationId, sampleRestaurants);
   const allRestaurants = useMemo(
-    () => getRestaurantsForDestination(destinationId, mealType),
-    [destinationId, mealType]
+    () => placeRestaurants.filter((r) => !mealType || r.mealTypes.includes(mealType)),
+    [placeRestaurants, mealType]
   );
 
   const cuisineOptions = useMemo(() => Array.from(new Set(allRestaurants.map((r) => r.cuisine))), [allRestaurants]);
@@ -69,8 +79,14 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
       if (sortBy === "distance") return a.distanceFromCenterKm - b.distanceFromCenterKm;
       return Number(fitsGroup(b.capacity, trip.passengerCount)) - Number(fitsGroup(a.capacity, trip.passengerCount)) || b.rating - a.rating;
     });
+    if (tripTheme) {
+      const match = (r: Restaurant) => restaurantThemeMatch(r, tripTheme.id);
+      if (themeOnly && allRestaurants.some((r) => match(r).score > 0)) list = list.filter((r) => match(r).score > 0);
+      else if (themePicksFirst) list = themeFirst(list, match);
+    }
     return list;
-  }, [allRestaurants, search, diet, minRating, cuisines, sortBy, trip.passengerCount]);
+  }, [allRestaurants, search, diet, minRating, cuisines, sortBy, trip.passengerCount, tripTheme, themePicksFirst, themeOnly]);
+  const themeMatchCount = tripTheme ? allRestaurants.filter((r) => restaurantThemeMatch(r, tripTheme.id).score > 0).length : 0;
 
   const hasActiveFilters = diet !== "any" || minRating > 0 || cuisines.size > 0;
 
@@ -206,6 +222,21 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
         )}
       </AnimatePresence>
 
+      {tripTheme && (
+        <ThemeServicesBanner
+          theme={tripTheme}
+          matchCount={themeMatchCount}
+          total={allRestaurants.length}
+          noun="restaurants"
+          picksFirst={themePicksFirst}
+          onPicksFirst={setThemePicksFirst}
+          onlyTheme={themeOnly}
+          onOnlyTheme={setThemeOnly}
+        />
+      )}
+
+      <ListingSourceNote source={listingSource} count={allRestaurants.length} noun="restaurants" />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-sm text-text-grey">
           {filtered.length} {filtered.length === 1 ? "restaurant" : "restaurants"} available
@@ -229,7 +260,7 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
 
       <AnimatePresence mode="popLayout">
         <motion.div
-          key={`${sortBy}-${search}-${diet}-${minRating}-${cuisines.size}`}
+          key={`${sortBy}-${search}-${diet}-${minRating}-${cuisines.size}-${themePicksFirst}-${themeOnly}`}
           variants={container}
           initial="hidden"
           animate="show"
@@ -257,6 +288,7 @@ export function RestaurantDiscovery({ mealKey: key, template }: { mealKey: strin
                       <Star size={13} className="fill-orange text-orange" /> {r.rating}
                     </span>
                   </div>
+                  {tripTheme && <ThemeFitBadge theme={tripTheme} match={restaurantThemeMatch(r, tripTheme.id)} />}
                   <p className="font-body text-xs text-text-grey">{r.cuisine}</p>
                   <p className="font-body text-xs text-text-grey">
                     {r.reviewCount.toLocaleString("en-IN")} reviews &middot; {r.locationLabel}

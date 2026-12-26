@@ -1,5 +1,8 @@
 "use client";
 
+import { getInboxRequest, submitInboxRequest } from "./demo-inbox";
+import { BUSINESS_TYPE_OPTIONS, getOperatorOnboarding } from "./operator-onboarding";
+
 /**
  * Operator document verification — Phase 7. Same "frontend-only mock"
  * convention as every other Operator data module (lib/operator-listings-mock.ts,
@@ -174,7 +177,7 @@ function writePersistedDocuments(documents: VerificationDocument[]) {
  *  "Not Submitted", exactly as Task 3 specifies. */
 export function getVerificationDocuments(demo: boolean): VerificationDocument[] {
   const persisted = readPersistedDocuments();
-  if (persisted) return persisted;
+  if (persisted) return applyAdminDecisions(persisted);
   if (!demo) return [];
   writePersistedDocuments(SEED_DOCUMENTS);
   return SEED_DOCUMENTS;
@@ -204,6 +207,58 @@ export function submitDocument(input: {
   };
   const next = [...withoutSlot, newDoc];
   writePersistedDocuments(next);
+  sendOperatorInboxRequest(next);
+  return next;
+}
+
+// ─── Demo inbox (lib/demo-inbox.ts) ─────────────────────────────────────
+// The Admin Panel decides this Operator's registration and documents.
+// Submitting a document (or finishing onboarding) sends the registration
+// to the admin; the admin's per-document decisions come back here.
+
+/** Sends (or refreshes) this browser's Operator registration in the
+ *  admin's verification queue. Does nothing before onboarding is done. */
+export function sendOperatorInboxRequest(documents: VerificationDocument[] = getVerificationDocuments(false)) {
+  const state = getOperatorOnboarding();
+  if (!state || state.step !== "complete") return;
+  const b = state.business;
+  const bySlot = new Map(documents.map((d) => [d.slotId, d]));
+  submitInboxRequest({
+    id: "operator",
+    kind: "operator",
+    title: b.businessName,
+    subtitle: [b.businessTypes.map((t) => BUSINESS_TYPE_OPTIONS.find((o) => o.id === t)?.label ?? t).join(", "), b.city].filter(Boolean).join(" · "),
+    submittedAt: state.completedAt ?? undefined,
+    details: [
+      ["Contact person", b.contactPersonName || "—"],
+      ["Services", b.businessTypes.map((t) => BUSINESS_TYPE_OPTIONS.find((o) => o.id === t)?.label ?? t).join(", ")],
+      ["City", [b.city, b.state].filter(Boolean).join(", ")],
+      ["Phone", b.businessPhone],
+      ["Email", b.businessEmail || state.accountEmail],
+      ["Address", [b.address, b.pinCode].filter(Boolean).join(", ")],
+    ],
+    documents: REQUIRED_DOCUMENT_SLOTS.filter((slot) => slot.required || bySlot.has(slot.id)).map((slot) => {
+      const doc = bySlot.get(slot.id);
+      if (!doc || doc.status === "not_submitted") return { key: slot.id, name: slot.name, required: slot.required, submittedAt: "", status: "missing" as const };
+      const status = doc.status === "approved" ? "approved" : doc.status === "rejected" ? "rejected" : "submitted";
+      return { key: slot.id, name: slot.name, required: slot.required, submittedAt: `${doc.submittedAt}:${doc.fileName}`, status, reason: doc.rejectionReason };
+    }),
+  });
+}
+
+/** Applies the admin's decisions to documents still waiting for review. */
+function applyAdminDecisions(documents: VerificationDocument[]): VerificationDocument[] {
+  const request = getInboxRequest("operator");
+  if (!request) return documents;
+  let changed = false;
+  const next = documents.map((d) => {
+    if (d.status !== "submitted" && d.status !== "under_review") return d;
+    const decided = request.documents.find((x) => x.key === d.slotId && x.submittedAt === `${d.submittedAt}:${d.fileName}`);
+    if (!decided || (decided.status !== "approved" && decided.status !== "rejected")) return d;
+    changed = true;
+    return { ...d, status: decided.status, rejectionReason: decided.status === "rejected" ? decided.reason : undefined };
+  });
+  if (changed) writePersistedDocuments(next);
   return next;
 }
 

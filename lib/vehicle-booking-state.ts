@@ -13,6 +13,7 @@
  */
 
 import type { MockVehicleBooking, PassengerDetails, VehicleSearchCriteria, MockPaymentMethod, TransportMode } from "./vehicle-booking-api";
+import { recordInboxBooking } from "./demo-inbox";
 import type { VehicleCategoryId } from "./vehicle-booking-data";
 
 const DRAFT_KEY = "tripconsole:vehicle-booking-draft";
@@ -110,6 +111,22 @@ function readAllBookings(): Record<string, MockVehicleBooking> {
 }
 
 export function saveMockVehicleBooking(booking: MockVehicleBooking) {
+  if (booking.status === "CONFIRMED")
+    recordInboxBooking({
+      reference: booking.bookingReference,
+      kind: booking.transportMode === "ksrtc" ? "ksrtc" : "vehicle",
+      title: booking.privateDetail
+        ? booking.privateDetail.vehicles.map((v) => v.name).join(" + ")
+        : booking.ksrtcDetail
+          ? `KSRTC ${booking.ksrtcDetail.service.busType}`
+          : "Transport",
+      location: `${booking.journey.pickupLocationName} → ${booking.journey.dropLocationName}`,
+      serviceDate: booking.journey.journeyDate,
+      customer: `${booking.passenger.firstName} ${booking.passenger.lastName}`.trim(),
+      contact: booking.passenger.phone || booking.passenger.email,
+      quantity: `${booking.journey.passengers} passengers`,
+      amount: booking.pricing.totalAmount,
+    });
   if (typeof window === "undefined") return;
   try {
     const all = readAllBookings();

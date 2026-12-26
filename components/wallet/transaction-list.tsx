@@ -22,9 +22,9 @@ function getDetailHref(transaction: Transaction) {
     return `/tickets/${transaction.tripId}`;
   }
   if (transaction.status === "pending") {
-    return `/trips/${transaction.tripId}/pay`;
+    return `/trips/${transaction.tripId}/payment`;
   }
-  return `/trips/${transaction.tripId}/receipt`;
+  return `/trips/${transaction.tripId}/documents`;
 }
 
 function formatDate(date: string) {

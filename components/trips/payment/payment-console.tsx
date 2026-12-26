@@ -24,6 +24,8 @@ import {
   remainingBalance,
   totalPaidAmount,
 } from "@/lib/trip-operations";
+import { closeSplitCollection, findTripCollection, useSplitCollections, withSplitPayments } from "@/lib/split-payments";
+import { SplitCollectionPanel } from "./split-collection-panel";
 
 const STAGE_LABELS = ["Contacting payment gateway", "Confirming amount against approved snapshot", "Recording payment"];
 
@@ -53,6 +55,27 @@ export function PaymentConsole({ tripId }: { tripId: string }) {
     setServices(getServicesDraft());
   }, []);
 
+  // Shares paid through split payment links (another tab) join the trip's
+  // payment ledger as soon as they arrive.
+  const splitCollections = useSplitCollections();
+  useEffect(() => {
+    if (!record) return;
+    const approvedTotal = currentCostSnapshot(record.costSnapshots)?.total ?? 0;
+    // Once the trip is fully paid, unpaid split links stop taking money.
+    if (approvedTotal > 0 && totalPaidAmount(record.payment.attempts) >= approvedTotal) {
+      for (const c of splitCollections) {
+        if (c.tripId === record.id && !c.closedAt && c.members.some((m) => m.status !== "paid")) closeSplitCollection(c.token);
+      }
+    }
+    const next = withSplitPayments(record, splitCollections, approvedTotal);
+    if (!next) return;
+    const t = setTimeout(() => {
+      saveTripRecord(next);
+      setRecord(next);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [record, splitCollections]);
+
   if (!record || !services) {
     return <div className="h-64 animate-pulse rounded-2xl bg-navy/[0.04]" />;
   }
@@ -71,6 +94,7 @@ export function PaymentConsole({ tripId }: { tripId: string }) {
   const paymentStatus = derivePaymentStatus({ verificationApproved, approvedTotal: snapshot?.total ?? 0, attempts: record.payment.attempts });
   const totalPaid = totalPaidAmount(record.payment.attempts);
   const remaining = snapshot ? remainingBalance(snapshot.total, record.payment.attempts) : 0;
+  const splitCollection = findTripCollection(splitCollections, record.id, snapshot?.id ?? null);
 
   // Stale-snapshot protection: if the trip was edited after approval and the
   // live estimate no longer matches what was approved, payment is blocked
@@ -323,6 +347,19 @@ export function PaymentConsole({ tripId }: { tripId: string }) {
           <p className="font-heading text-2xl font-bold text-navy">{formatCurrency(totalPaid)}</p>
           <p className="font-body text-sm text-text-grey">Snapshot Version {snapshot.version} &middot; Remaining Balance {formatCurrency(remaining)}</p>
         </motion.div>
+      )}
+
+      {verificationApproved && !snapshotStale && !payFlow && snapshot && (splitCollection || (remaining > 0 && paymentStatus !== "pending")) && (
+        <SplitCollectionPanel
+          collection={splitCollection}
+          tripId={tripId}
+          tripName={trip.tripName || "Your Trip"}
+          reference={record.reference}
+          snapshotId={snapshot.id}
+          amountDue={remaining}
+          travelers={record.passengerManagement.travelers}
+          expectedCount={snapshot.totalTravelerCount || trip.passengerCount}
+        />
       )}
 
       {record.payment.attempts.length > 0 && (

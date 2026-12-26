@@ -15,6 +15,7 @@ import {
   MapPinned,
   Navigation,
   Route,
+  Sparkles,
   X,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,6 +24,9 @@ import { CreateStepper } from "@/components/trips/create-stepper";
 import { RouteMap } from "@/components/trips/route-map";
 import { AddDestinationDrawer } from "@/components/trips/add-destination-drawer";
 import { DiscoveryEngine } from "@/components/trips/discovery/discovery-engine";
+import { ThemePlanner } from "@/components/trips/discovery/theme-planner";
+import { clearThemeAutoPlan, hasThemeAutoPlan, takeThemePicks, useSelectedTripTheme } from "@/lib/trip-theme-store";
+import { inRouteOrder, suggestionToStop } from "@/lib/theme-route";
 import {
   DestinationStop,
   DestinationStopCard,
@@ -221,6 +225,19 @@ export function DestinationsFlow({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const tripTheme = useSelectedTripTheme();
+
+  // A trip started from a theme without choosing places lands here with the
+  // theme planner open. Chosen places are added by addThemePicks below.
+  useEffect(() => {
+    if (!hasThemeAutoPlan()) return;
+    const t = setTimeout(() => {
+      clearThemeAutoPlan();
+      setThemeOpen(true);
+    }, 400);
+    return () => clearTimeout(t);
+  }, []);
 
   // Optional, additive map-tap-to-add path (Phase B) — off by default, and
   // the map's onMapClick prop (Phase A, components/trips/route-map.tsx) is
@@ -246,6 +263,27 @@ export function DestinationsFlow({
   // in, so a slow, stale response can never land after (and overwrite) a
   // more recent selection — see handleMapTapToSetStart.
   const startPickRequestRef = useRef<AbortController | null>(null);
+
+  /** Puts the places chosen on /trips/new/theme on the route, nearest next
+   *  first, saving each to the backend trip when there is one. */
+  async function addThemePicks(tripId: string | null) {
+    const failed: string[] = [];
+    for (const pick of inRouteOrder(takeThemePicks(), startLocation)) {
+      let stop = suggestionToStop(pick);
+      stop = { ...stop, id: resolveCanonicalDestinationId(stop) };
+      if (tripId) {
+        try {
+          // One at a time, so the backend keeps this order.
+          stop.backendId = (await createDestination(tripId, stop, authedFetch)).id;
+        } catch {
+          failed.push(stop.name);
+          continue;
+        }
+      }
+      setDestinations((current) => (current.some((d) => d.id === stop.id) ? current : [...current, stop]));
+    }
+    if (failed.length > 0) setSyncError(`Couldn't add ${failed.join(", ")}. Please add them again from your theme's places.`);
+  }
 
   // Backend is the authoritative source once a trip has been created — on
   // mount, recover whatever was already persisted (e.g. after a refresh) and
@@ -340,7 +378,10 @@ export function DestinationsFlow({
   useEffect(() => {
     const tripId = getBackendTripId();
     setBackendTripId(tripId);
-    if (!tripId) return;
+    if (!tripId) {
+      addThemePicks(null);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -348,6 +389,8 @@ export function DestinationsFlow({
         if (!cancelled && rows.length > 0) {
           setDestinations(hydrateBackendRows(rows, initialSavedStops));
         }
+        // After the saved list has loaded, so it can't overwrite these.
+        if (!cancelled) await addThemePicks(tripId);
       } catch {
         // A failed background hydration isn't shown as a user-facing error —
         // the organizer just continues with an empty/local list and any
@@ -977,6 +1020,19 @@ export function DestinationsFlow({
               </div>
             )}
 
+            {tripTheme && (
+              <button
+                type="button"
+                onClick={() => setThemeOpen(true)}
+                className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-orange/10 px-4 py-2.5 text-left transition-colors hover:bg-orange/15"
+              >
+                <span className="font-body text-sm text-navy">
+                  <span aria-hidden>{tripTheme.emoji}</span> Theme: <span className="font-semibold">{tripTheme.label}</span>
+                </span>
+                <span className="font-body text-xs font-semibold text-orange">See places</span>
+              </button>
+            )}
+
             <p className="shrink-0 font-heading text-base font-semibold text-navy">
               Itinerary Stops
             </p>
@@ -997,9 +1053,16 @@ export function DestinationsFlow({
                   className="flex flex-col gap-2 rounded-xl bg-navy/[0.02] px-4 py-4"
                 >
                   <p className="font-body text-sm text-text-grey">
-                    No destinations yet. Start building your route by adding
-                    your first destination.
+                    No destinations yet. Choose places yourself, or pick a
+                    theme and we&rsquo;ll suggest the places that fit.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setThemeOpen(true)}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-orange px-4 py-3 font-body text-base font-semibold text-white transition-colors hover:bg-orange/90"
+                  >
+                    <Sparkles size={16} /> Plan by theme
+                  </button>
                   <button
                     type="button"
                     onClick={openAddModal}
@@ -1073,6 +1136,13 @@ export function DestinationsFlow({
                   >
                     <Compass size={16} /> Discover more places
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setThemeOpen(true)}
+                    className="shrink-0 flex items-center justify-center gap-2 rounded-xl border border-dashed border-orange/40 px-4 py-3 text-center font-body text-base font-medium text-navy transition-colors hover:border-orange hover:bg-orange/5 hover:text-orange"
+                  >
+                    <Sparkles size={16} /> {tripTheme ? `More ${tripTheme.label} places` : "Plan by theme"}
+                  </button>
                 </>
               )}
             </div>
@@ -1095,6 +1165,18 @@ export function DestinationsFlow({
         submitting={drawerSubmitting}
         submitError={syncError}
       />
+
+      {themeOpen && (
+        <ThemePlanner
+          tripDestinations={destinations.map((d) => ({ id: d.id, name: d.name }))}
+          routeEnd={(() => {
+            const end = destinations[destinations.length - 1] ?? startLocation;
+            return Number.isFinite(end.lat) && Number.isFinite(end.lng) ? { lat: end.lat, lng: end.lng } : null;
+          })()}
+          onAddPlace={handleModalSubmit}
+          onClose={() => setThemeOpen(false)}
+        />
+      )}
 
       {discoveryOpen && (
         <DiscoveryEngine

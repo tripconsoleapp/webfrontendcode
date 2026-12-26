@@ -1,5 +1,7 @@
 "use client";
 
+import { getInboxRequest } from "./demo-inbox";
+
 /**
  * Operator onboarding — frontend-only, demo-mode state.
  *
@@ -270,7 +272,10 @@ export const VERIFICATION_LEVEL_INFO: Record<OperatorFormalVerificationLevel, { 
 };
 
 export function getFormalVerificationLevel(state: OperatorOnboardingState): OperatorFormalVerificationLevel {
-  return state.formalVerificationLevel ?? "unverified";
+  const stored = state.formalVerificationLevel ?? "unverified";
+  // An approval in the Admin Panel (demo inbox) makes the account Verified.
+  if (stored === "unverified" && getInboxRequest("operator")?.status === "approved") return "verified";
+  return stored;
 }
 
 /** The Phase 3 shared `VerificationLadder` step list for the Operator's

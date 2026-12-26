@@ -11,6 +11,8 @@
  * imported from it.
  */
 
+import { MORE_PLACES, type MenuStyle } from "./more-places";
+
 export type DietType = "veg" | "veg-and-non-veg";
 export type MenuItemDiet = "veg" | "non-veg" | "vegan";
 export type PriceTier = "₹" | "₹₹" | "₹₹₹";
@@ -79,6 +81,12 @@ export const RESTAURANT_DESTINATIONS: RestaurantDestination[] = [
   { id: "erumeli", name: "Erumeli", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80" },
   { id: "chottanikkara", name: "Chottanikkara", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1583395363028-3e2ebf33ea5c?auto=format&fit=crop&w=800&q=80" },
   { id: "ambalapuzha", name: "Ambalapuzha", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1593693411515-c20261bcad6e?auto=format&fit=crop&w=800&q=80" },
+  { id: "varkala", name: "Varkala", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80" },
+  { id: "vagamon", name: "Vagamon", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=800&q=80" },
+  { id: "athirappilly", name: "Athirappilly", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80" },
+  { id: "thrissur", name: "Thrissur", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=800&q=80" },
+  { id: "pathanamthitta", name: "Pathanamthitta", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80" },
+  { id: "thiruvananthapuram", name: "Thiruvananthapuram", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=800&q=80" },
 ];
 
 const IMG = {
@@ -404,6 +412,40 @@ function toddyShopBookingMenu(): MenuCategory[] {
       items: [{ id: "nannari-sherbet-rb", name: "Nannari Sherbet", description: "Cooling sarsaparilla-root sherbet", price: 60, diet: "vegan", imageUrl: IMG.mocktail }],
     },
   ];
+}
+
+// ---------- Six more destinations (lib/more-places.ts) ----------
+function moreRestaurants(): Restaurant[] {
+  const menu: Record<MenuStyle, () => MenuCategory[]> = { southIndian: southIndianMenu, seafood: seafoodMenu, multiCuisine: multiCuisineMenu, cafe: cafeMenu, veg: vegThaliMenu, syrian: syrianChristianBookingMenu, malabar: malabarMenu };
+  const look: Record<MenuStyle, [string, string]> = {
+    southIndian: [IMG.southIndianInterior, IMG.dosa],
+    seafood: [IMG.seafoodInterior, IMG.seafood],
+    multiCuisine: [IMG.cozyInterior, IMG.curry],
+    cafe: [IMG.bakeryInterior, IMG.pastry],
+    veg: [IMG.southIndianInterior, IMG.southThali],
+    syrian: [IMG.cozyInterior, IMG.appamStew],
+    malabar: [IMG.cozyInterior, IMG.biryani],
+  };
+  return MORE_PLACES.flatMap((place) =>
+    place.restaurants.map((r, i): Restaurant => ({
+      id: `${r.slug}-${place.restaurantFlowId}-rb`,
+      destinationId: place.restaurantFlowId,
+      name: r.name,
+      cuisine: r.cuisine,
+      dietType: r.diet,
+      priceTier: r.priceTier,
+      rating: r.rating,
+      reviewCount: r.reviews,
+      locationLabel: `${place.name} · ${r.area}`,
+      distanceFromCenterKm: r.km,
+      amenities: r.amenities,
+      description: r.description,
+      heroImage: look[r.menu][0],
+      galleryImages: [look[r.menu][1]],
+      menu: menu[r.menu](),
+      popular: i < 2,
+    }))
+  );
 }
 
 export const MOCK_RESTAURANTS: Restaurant[] = [
@@ -752,6 +794,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
 
   // ---------- Ambalapuzha ----------
   { id: "ambalapuzha-palpayasam-residency-rb", destinationId: "ambalapuzha", name: "Palpayasam Residency Dining (Demo)", cuisine: "Kerala · Vegetarian", dietType: "veg", priceTier: "₹", rating: 4.3, reviewCount: 167, locationLabel: "Ambalapuzha · 0.3 km from temple", distanceFromCenterKm: 0.3, amenities: ["Group Seating"], description: "Demo catalog entry — known for its Palpayasam-style dessert.", heroImage: IMG.cozyInterior, galleryImages: [IMG.dessert], menu: vegThaliMenu() },
+  ...moreRestaurants(),
 ];
 
 export function getRestaurantsForDestination(destinationId: string) {

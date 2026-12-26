@@ -9,6 +9,9 @@
  * built their route from in the Destinations step.
  */
 
+import { MORE_PLACES, familyRoomPrice, type PlaceImage, type StayKind } from "./more-places";
+import { findBackendListing } from "./backend-listing-cache";
+
 export type PropertyType = "Resort" | "Heritage Stay" | "Homestay" | "Boutique Hotel" | "Hotel";
 
 export interface RoomType {
@@ -1439,7 +1442,7 @@ export const HOTELS: Hotel[] = [
     locationLabel: "Palakkad · Near Malampuzha Dam & Garden", distanceFromCenterKm: 2.0, rating: 4.1, ratingLabel: "Very Good", reviewCount: 36,
     ratingBreakdown: { cleanliness: 4.1, location: 4.3, service: 4.0 },
     description: "A garden-facing resort close to the Malampuzha Dam, with a pool overlooking the ornamental gardens.",
-    amenities: ["Pool", "Wi-Fi", "Restaurant", "AC", "Parking"], heroImage: IMG.hillCottagesPool, galleryImages: [IMG.viewGoldenTerrace],
+    amenities: ["Pool", "Wi-Fi", "Restaurant", "AC", "Parking", "Ayurveda Spa"], heroImage: IMG.hillCottagesPool, galleryImages: [IMG.viewGoldenTerrace],
     reviews: [{ author: "Harikrishnan T.", date: "Oct 2023", text: "The garden and dam view from the pool deck was a nice surprise for a smaller town." }],
     freeCancellationAvailable: true, rooms: [deluxeDouble(3600, "Garden view"), familySuite(5400, "Garden view")],
   },
@@ -1457,7 +1460,7 @@ export const HOTELS: Hotel[] = [
     locationLabel: "Palakkad · 18 km from center, near Silent Valley", distanceFromCenterKm: 18.0, rating: 4.3, ratingLabel: "Very Good", reviewCount: 14,
     ratingBreakdown: { cleanliness: 4.3, location: 4.5, service: 4.1 },
     description: "A rainforest-edge homestay near Silent Valley National Park, favored by naturalists and researchers.",
-    amenities: ["Parking"], heroImage: IMG.forestVilla, galleryImages: [],
+    amenities: ["Parking", "Yoga & Meditation", "Forest Treks"], heroImage: IMG.forestVilla, galleryImages: [],
     reviews: [], freeCancellationAvailable: false, rooms: [standardTwin(1600), familySuite(2500, "Forest view")],
   },
   {
@@ -1729,14 +1732,57 @@ export const HOTELS: Hotel[] = [
     amenities: ["Wi-Fi", "Hot Water"], heroImage: IMG.budgetRoom, galleryImages: [],
     reviews: [], freeCancellationAvailable: false, rooms: [standardTwin(1200)],
   },
+  ...moreHotels(),
 ];
+
+// ---------- Six more destinations (lib/more-places.ts) ----------
+function moreHotels(): Hotel[] {
+  const image: Record<PlaceImage, string> = { beach: IMG.beachfront, hill: IMG.hillCottagesPool, forest: IMG.forestVilla, heritage: IMG.heritageFacade, town: IMG.genericHotel, lake: IMG.backwaterHouseboat, pool: IMG.poolDusk2 };
+  const kind: Record<StayKind, PropertyType> = { Resort: "Resort", Hotel: "Hotel", Homestay: "Homestay", Heritage: "Heritage Stay" };
+  return MORE_PLACES.flatMap((place) =>
+    place.stays.map((stay, i): Hotel => {
+      const family = familyRoomPrice(stay);
+      const rooms =
+        stay.kind === "Heritage"
+          ? [heritageTwin(stay.price, stay.view), familySuite(family, stay.view)]
+          : stay.tier === "premium"
+            ? [deluxeDouble(stay.price, stay.view), luxurySuite(family, stay.view)]
+            : stay.tier === "mid"
+              ? [deluxeDouble(stay.price, stay.view), familySuite(family, stay.view)]
+              : [standardTwin(stay.price), familySuite(family, stay.view)];
+      return {
+        id: `${place.id}-hotel-${String(i + 1).padStart(2, "0")}`,
+        destinationId: place.id,
+        name: stay.name,
+        propertyType: kind[stay.kind],
+        locationLabel: `${place.name} · ${stay.area}`,
+        distanceFromCenterKm: stay.km,
+        rating: stay.rating,
+        ratingLabel: stay.rating >= 4.5 ? "Excellent" : stay.rating >= 4 ? "Very Good" : "Good",
+        reviewCount: stay.reviews,
+        ratingBreakdown: { cleanliness: stay.rating, location: Math.min(5, Math.round((stay.rating + 0.1) * 10) / 10), service: Math.max(3, Math.round((stay.rating - 0.1) * 10) / 10) },
+        description: stay.description,
+        amenities: [
+          ...(stay.tier === "premium" ? ["Pool", "Wi-Fi", "Restaurant", "AC", "Parking", "Room Service"] : stay.tier === "mid" ? ["Wi-Fi", "Restaurant", "AC", "Parking"] : ["Wi-Fi", "Parking", "Hot Water"]),
+          ...(stay.extras ?? []),
+        ],
+        heroImage: image[stay.image],
+        galleryImages: [IMG.roomCozyKing],
+        reviews: [],
+        freeCancellationAvailable: stay.tier !== "budget",
+        rooms,
+      };
+    })
+  );
+}
 
 export function getHotelsForDestination(destinationId: string) {
   return HOTELS.filter((h) => h.destinationId === destinationId);
 }
 
+/** A sample listing, or one the planner loaded from the backend this session. */
 export function getHotel(id: string) {
-  return HOTELS.find((h) => h.id === id);
+  return HOTELS.find((h) => h.id === id) ?? findBackendListing("hotel", id);
 }
 
 export function getRoomType(hotel: Hotel, roomId: string) {

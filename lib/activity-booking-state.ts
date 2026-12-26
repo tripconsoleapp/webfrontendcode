@@ -11,6 +11,7 @@
  */
 
 import type { ActivitySearchCriteria, GuestDetails, MockActivityBooking, MockPaymentMethod } from "./activity-booking-api";
+import { recordInboxBooking } from "./demo-inbox";
 
 const DRAFT_KEY = "tripconsole:activity-booking-draft";
 const BOOKINGS_KEY = "tripconsole:activity-bookings-mock";
@@ -110,6 +111,18 @@ function readAllBookings(): Record<string, MockActivityBooking> {
 }
 
 export function saveMockActivityBooking(booking: MockActivityBooking) {
+  if (booking.status === "CONFIRMED")
+    recordInboxBooking({
+      reference: booking.bookingReference,
+      kind: "activity",
+      title: booking.activityName,
+      location: booking.destinationLabel,
+      serviceDate: `${booking.date} ${booking.time}`,
+      customer: `${booking.guest.firstName} ${booking.guest.lastName}`.trim(),
+      contact: booking.guest.phone || booking.guest.email,
+      quantity: `${booking.participants} participants`,
+      amount: booking.pricing.totalAmount,
+    });
   if (typeof window === "undefined") return;
   try {
     const all = readAllBookings();

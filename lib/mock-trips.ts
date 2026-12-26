@@ -183,11 +183,11 @@ export function getTripActionHref(trip: Trip) {
     case "draft":
       return getDraftResumeHref(trip);
     case "submitted":
-      return `/trips/${trip.id}/track`;
+      return `/trips/${trip.id}/verification`;
     case "verified":
-      return `/trips/${trip.id}/pay`;
+      return `/trips/${trip.id}/payment`;
     default:
-      return `/trips/${trip.id}/receipt`;
+      return `/trips/${trip.id}/documents`;
   }
 }
 
