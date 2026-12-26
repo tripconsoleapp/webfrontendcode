@@ -26,6 +26,7 @@ import {
   DestinationStay,
   MealInstance,
   ServicesDraft,
+  getDestinationsSummary,
   getReviewReturnHref,
   getServicesDraft,
   getTripMode,
@@ -55,6 +56,10 @@ export function ServicesForm({ template, tripId }: { template?: string; tripId?:
   const [services, setServices] = useState<ServicesDraft>(DEFAULT_SERVICES_DRAFT);
   const [hydrated, setHydrated] = useState(false);
   const [reviewReturnActive, setReviewReturnActive] = useState(false);
+  // A route with only day visits has nowhere to stay, so Hotel can't be
+  // required. Worked out from the route each time rather than saved, so
+  // Hotel comes back as soon as a stop gets a night.
+  const [noOvernightStop, setNoOvernightStop] = useState(false);
 
   // sessionStorage isn't available during SSR, so the first render must match
   // the server's default-only output. Load the real persisted draft only
@@ -62,6 +67,8 @@ export function ServicesForm({ template, tripId }: { template?: string; tripId?:
   useEffect(() => {
     setServices(getServicesDraft());
     setReviewReturnActive(getTripMode().reviewReturnActive ?? false);
+    const stops = getDestinationsSummary()?.stops ?? [];
+    setNoOvernightStop(stops.length > 0 && stops.every((stop) => stop.nights === 0));
     setHydrated(true);
   }, []);
 
@@ -88,7 +95,7 @@ export function ServicesForm({ template, tripId }: { template?: string; tripId?:
   const activitiesCost = pricing.serviceTotals.activities;
 
   const incompleteSingle = (["vehicle", "hotel", "restaurant", "activities"] as const).filter(
-    (id) => services[id].enabled && !services[id].configured
+    (id) => services[id].enabled && !services[id].configured && !(id === "hotel" && noOvernightStop)
   );
   const incompleteTitles = incompleteSingle.map((id) => SERVICE_META.find((s) => s.id === id)!.title);
 
@@ -198,7 +205,8 @@ export function ServicesForm({ template, tripId }: { template?: string; tripId?:
         >
           {visibleServiceMeta.map((meta) => {
             const Icon = ICONS[meta.id];
-            const isEnabled = services[meta.id].enabled;
+            const notNeeded = meta.id === "hotel" && noOvernightStop;
+            const isEnabled = services[meta.id].enabled && !notNeeded;
             const isActivities = meta.id === "activities";
             const isVehicle = meta.id === "vehicle";
             const isHotel = meta.id === "hotel";
@@ -245,15 +253,17 @@ export function ServicesForm({ template, tripId }: { template?: string; tripId?:
                           {meta.title}
                         </h3>
                         <p className="mt-0.5 font-body text-sm text-text-grey">
-                          {meta.description}
+                          {notNeeded ? "Not needed: your route has no overnight stay." : meta.description}
                         </p>
                       </div>
                     </div>
-                    <Switch
-                      checked={isEnabled}
-                      onCheckedChange={() => toggleEnabled(meta.id)}
-                      label={`Enable ${meta.title}`}
-                    />
+                    {!notNeeded && (
+                      <Switch
+                        checked={isEnabled}
+                        onCheckedChange={() => toggleEnabled(meta.id)}
+                        label={`Enable ${meta.title}`}
+                      />
+                    )}
                   </div>
 
                   <AnimatePresence initial={false}>
