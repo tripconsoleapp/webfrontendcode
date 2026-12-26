@@ -51,7 +51,7 @@ export function ActivityDiscovery({ destinationId, template }: { destinationId: 
   const [themeOnly, setThemeOnly] = useState(false);
 
   const sampleActivities = useMemo(() => getActivitiesForDestination(destinationId), [destinationId]);
-  const { items: allActivities, source: listingSource } = usePlannerListings("activity", destinationId, sampleActivities);
+  const { items: allActivities, source: listingSource, nearby } = usePlannerListings("activity", destinationId, sampleActivities);
   const categories = useMemo(() => Array.from(new Set(allActivities.map((a) => a.category))), [allActivities]);
   const hiddenGems = useMemo(() => getHiddenGemsForDestination(destinationId), [destinationId]);
 
@@ -196,7 +196,7 @@ export function ActivityDiscovery({ destinationId, template }: { destinationId: 
             />
           )}
 
-          <ListingSourceNote source={listingSource} count={allActivities.length} noun="activities" />
+          <ListingSourceNote source={listingSource} count={allActivities.length} noun="activities" nearby={nearby} />
 
           <p className="font-body text-sm text-text-grey">
             {filtered.length} {filtered.length === 1 ? "activity" : "activities"} available
@@ -298,7 +298,13 @@ export function ActivityDiscovery({ destinationId, template }: { destinationId: 
             </motion.div>
           </AnimatePresence>
 
-          {filtered.length === 0 && (
+          {listingSource === "backend" && allActivities.length === 0 && (
+            <p className="rounded-2xl bg-navy/[0.02] px-6 py-10 text-center font-heading text-base font-semibold text-navy">
+              No verified activities near this stop yet.
+            </p>
+          )}
+
+          {filtered.length === 0 && allActivities.length > 0 && (
             <div className="flex flex-col items-center gap-2 rounded-2xl bg-navy/[0.02] px-6 py-10 text-center">
               <p className="font-heading text-base font-semibold text-navy">No activities match these filters.</p>
               <button type="button" onClick={clearFilters} className="mt-1 font-body text-sm font-semibold text-orange underline underline-offset-2">

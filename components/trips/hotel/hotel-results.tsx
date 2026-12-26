@@ -65,7 +65,7 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
   const backHref = `/trips/create/services/hotel${templateQuery}`;
 
   const sampleHotels = useMemo(() => getHotelsForDestination(destinationId), [destinationId]);
-  const { items: allHotels, source: listingSource } = usePlannerListings("hotel", destinationId, sampleHotels);
+  const { items: allHotels, source: listingSource, nearby } = usePlannerListings("hotel", destinationId, sampleHotels);
 
   const filtered = useMemo(() => {
     let list = allHotels.filter((h) => {
@@ -304,7 +304,7 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
         />
       )}
 
-      <ListingSourceNote source={listingSource} count={allHotels.length} noun="stays" />
+      <ListingSourceNote source={listingSource} count={allHotels.length} noun="stays" nearby={nearby} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-sm text-text-grey">
@@ -404,7 +404,13 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
         </motion.div>
       </AnimatePresence>
 
-      {filtered.length === 0 && (
+      {listingSource === "backend" && allHotels.length === 0 && (
+        <p className="rounded-2xl bg-navy/[0.02] px-6 py-10 text-center font-heading text-base font-semibold text-navy">
+          No verified stays near this stop yet.
+        </p>
+      )}
+
+      {filtered.length === 0 && allHotels.length > 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl bg-navy/[0.02] px-6 py-10 text-center">
           <p className="font-heading text-base font-semibold text-navy">No stays match these filters.</p>
           <button type="button" onClick={clearFilters} className="mt-1 font-body text-sm font-semibold text-orange underline underline-offset-2">
