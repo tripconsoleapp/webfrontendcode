@@ -1,5 +1,4 @@
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
-import { PlanEntry } from "@/components/dashboard/plan-entry";
 import { ServiceCollection } from "@/components/dashboard/service-collection";
 import { PilgrimageBanner } from "@/components/dashboard/pilgrimage-banner";
 import { YourTrips } from "@/components/dashboard/your-trips";
@@ -39,25 +38,22 @@ export function ActiveDashboard({
          search panel moved into the Bus ticket card below). */}
       <DashboardHero name={name} avatarInitials={avatarInitials} roleLabel="Organizer" draftTrip={draftTrip} nextTrip={nextTrip} />
 
-      {/* 2. Plan a trip — the three KTDC-mandated entry points */}
-      <PlanEntry />
-
-      {/* 3. Book a single service (now includes Bus ticket) */}
+      {/* 2. Book a single service (now includes Bus ticket) */}
       <ScrollReveal>
         <ServiceCollection />
       </ScrollReveal>
 
-      {/* 4. Pilgrimage program */}
+      {/* 3. Pilgrimage program */}
       <ScrollReveal delay={0.05}>
         <PilgrimageBanner />
       </ScrollReveal>
 
-      {/* 5. Recommended for You */}
+      {/* 4. Recommended for You */}
       <ScrollReveal delay={0.1}>
         <RecommendationRail templates={recommended} />
       </ScrollReveal>
 
-      {/* 6. Your Trips */}
+      {/* 5. Your Trips */}
       <ScrollReveal delay={0.15}>
         <YourTrips trips={trips} />
       </ScrollReveal>

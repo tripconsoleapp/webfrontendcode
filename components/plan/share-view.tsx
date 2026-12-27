@@ -25,7 +25,7 @@ function getServerOrigin() {
 }
 
 export function ShareView() {
-  const { draft } = useTripDraft();
+  const { draft, isHydrated } = useTripDraft();
   const origin = useSyncExternalStore(noopSubscribe, getOrigin, getServerOrigin);
   const [copied, setCopied] = useState(false);
 
@@ -43,6 +43,15 @@ export function ShareView() {
       // Clipboard API unavailable (permissions, insecure context) — the
       // link text is still selectable by hand.
     }
+  }
+
+  if (!isHydrated) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        <div className="h-7 w-48 animate-pulse rounded bg-navy/10" />
+        <div className="mt-8 h-40 animate-pulse rounded-xl bg-navy/5" />
+      </main>
+    );
   }
 
   return (

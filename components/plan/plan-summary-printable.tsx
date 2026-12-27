@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getDestination } from "@/lib/plan/data";
+import { getDestination, getStay } from "@/lib/plan/data";
 import { computeEstimate, formatRupees } from "@/lib/plan/estimate";
-import { deriveItinerary } from "@/lib/plan/itinerary";
+import { checkInOutLabel, plural } from "@/lib/plan/format";
+import { getEffectiveItinerary } from "@/lib/plan/itinerary";
 import { TRIP_TYPE_LABELS, type TripDraft } from "@/lib/plan/types";
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -30,7 +32,7 @@ const NIGHT_LABEL: Record<"stay" | "overnight" | "home", string> = {
  * actually sees). Pure function of a TripDraft — no editing controls.
  */
 export function PlanSummaryPrintable({ draft }: { draft: TripDraft }) {
-  const itinerary = useMemo(() => deriveItinerary(draft), [draft]);
+  const itinerary = useMemo(() => getEffectiveItinerary(draft), [draft]);
 
   if (!itinerary) {
     return <p className="text-base text-text-grey">Nothing has been planned yet.</p>;
@@ -48,8 +50,8 @@ export function PlanSummaryPrintable({ draft }: { draft: TripDraft }) {
           <Badge variant="orange" className="normal-case tracking-normal">Estimate</Badge>
         </div>
         <p className="mt-1 text-sm tabular-nums text-text-grey">
-          {draft.cart.length} places · {itinerary.days.length} {itinerary.days.length === 1 ? "day" : "days"} ·{" "}
-          {draft.group.total} {draft.group.total === 1 ? "traveller" : "travellers"}
+          {plural(draft.cart.length, "place")} · {plural(itinerary.days.length, "day")} ·{" "}
+          {plural(draft.group.total, "traveller")}
         </p>
       </div>
 
@@ -58,6 +60,9 @@ export function PlanSummaryPrintable({ draft }: { draft: TripDraft }) {
         <div className="mt-3 flex flex-col">
           {itinerary.days.map((day, i) => {
             const night = itinerary.nights[i];
+            const nightPlan = night ? draft.services.stays.find((n) => n.nightIndex === night.nightIndex) : undefined;
+            const stay = night?.type === "stay" && nightPlan?.stayId ? getStay(nightPlan.stayId) : undefined;
+            const nextDay = itinerary.days[i + 1];
             return (
               <div key={day.dayIndex} className="border-b border-navy/10 py-3 last:border-b-0">
                 <div className="flex flex-wrap items-baseline gap-x-3">
@@ -73,6 +78,12 @@ export function PlanSummaryPrintable({ draft }: { draft: TripDraft }) {
                   <p className="mt-1 text-xs text-text-grey">
                     {NIGHT_LABEL[night.type]}
                     {night.areaDestinationId && ` — ${getDestination(night.areaDestinationId)?.name}`}
+                  </p>
+                )}
+                {stay && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-text-grey">
+                    <Clock size={12} className="shrink-0" />
+                    {checkInOutLabel(day.date, stay.checkInTime, nextDay?.date ?? null, stay.checkOutTime)}
                   </p>
                 )}
               </div>

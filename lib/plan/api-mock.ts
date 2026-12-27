@@ -23,6 +23,12 @@ const ADVANCE_FRACTION = 0.3;
 const ADVANCE_WINDOW_HOURS = 12;
 const PAYMENT_PROCESSING_MS = 1200;
 
+/** Meals aren't booked against a named restaurant yet — lib/plan/data/meals.json
+ *  is a flat rate card, not a restaurant catalog — so every meal line item
+ *  is pooled under this one partner until individual restaurants are
+ *  onboarded. See lib/plan/data/partners.json and lib/plan/revenue.ts. */
+const MEALS_POOL_PARTNER_ID = "partner-restaurant-partners";
+
 function genId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -128,7 +134,7 @@ function buildItems(draft: TripDraft): RequestItem[] {
       id: genId("item"),
       kind: "vehicle",
       label: sel.count > 1 ? `${sel.count}× ${vehicle.name}` : vehicle.name,
-      partnerId: null,
+      partnerId: vehicle.partnerId,
       amount: vehicleCost(vehicle, itinerary.totalKm, tripDays, haltNights) * sel.count,
       status: "pending",
       note: "",
@@ -142,7 +148,7 @@ function buildItems(draft: TripDraft): RequestItem[] {
       id: genId("item"),
       kind: "meals",
       label: "Meals, all selected days",
-      partnerId: null,
+      partnerId: MEALS_POOL_PARTNER_ID,
       amount: totalMealsCost,
       status: "pending",
       note: "",
@@ -156,7 +162,7 @@ function buildItems(draft: TripDraft): RequestItem[] {
       id: genId("item"),
       kind: "activity",
       label: activity.name,
-      partnerId: null,
+      partnerId: activity.partnerId,
       amount: activity.perHeadPrice * group.total,
       status: "pending",
       note: "",

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "partner-ktdc",
+    "name": "KTDC (Kerala Tourism Development Corporation)",
+    "type": "ktdc",
+    "commissionRate": 12,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder rate — KTDC's real group-booking commission schedule needs confirming with their sales team.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-private-stay-budget",
+    "name": "Private budget lodges (pooled)",
+    "type": "private_stay",
+    "commissionRate": 15,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — budget lodges aren't individually contracted yet; one pooled rate until each signs its own terms.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-private-stay-hotel",
+    "name": "Private hotels (pooled)",
+    "type": "private_stay",
+    "commissionRate": 15,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — pooled across independent hotels until each is individually onboarded.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-private-stay-homestay",
+    "name": "Homestays (pooled)",
+    "type": "private_stay",
+    "commissionRate": 18,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — homestays typically run smaller margins, so a higher pooled rate is assumed pending real contracts.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-private-stay-resort",
+    "name": "Resorts (pooled)",
+    "type": "private_stay",
+    "commissionRate": 15,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — pooled across independent resorts until each is individually onboarded.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-ksrtc",
+    "name": "KSRTC (bus hire)",
+    "type": "ksrtc",
+    "commissionRate": 0,
+    "profitShareRate": 8,
+    "revenueShareNote": "KSRTC bus hire runs under a profit-share arrangement, not a commission — KSRTC is a government corporation and doesn't pay a cut of its own fare. Placeholder percent of Trip.Console's margin on trips booked under the KSRTC label.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-private-vehicle-operator",
+    "name": "Private vehicle operators (pooled)",
+    "type": "private_operator",
+    "commissionRate": 10,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — tempo traveller, mini bus and private bus operators pooled under one rate until each is individually contracted.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-activity-operators",
+    "name": "Activity operators (pooled)",
+    "type": "private_operator",
+    "commissionRate": 15,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — houseboats, trekking guides and similar activity operators pooled under one rate until each is individually contracted.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  },
+  {
+    "id": "partner-restaurant-partners",
+    "name": "Restaurant partners (pooled)",
+    "type": "restaurant",
+    "commissionRate": 10,
+    "profitShareRate": null,
+    "revenueShareNote": "Placeholder — meals aren't booked against a named restaurant yet (lib/plan/data/meals.json is a flat rate card, not a restaurant catalog), so every meal line item is pooled under one partner until individual restaurants are onboarded.",
+    "gstNote": "confirm with CA",
+    "verified": false
+  }
+]

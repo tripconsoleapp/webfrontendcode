@@ -8,6 +8,8 @@ export type Region = "north" | "central" | "south";
 
 export type TripType = "school" | "college" | "corporate" | "pilgrimage" | "family";
 
+export const ALL_TRIP_TYPES: TripType[] = ["school", "college", "corporate", "pilgrimage", "family"];
+
 export type EntryMode = "theme" | "destination" | "chat";
 
 export type Theme =
@@ -31,6 +33,22 @@ export const ALL_THEMES: Theme[] = [
   "educational",
 ];
 
+/** A recurring (year-agnostic) crowded period — school holidays, a
+ *  festival, etc. Matched against a trip's dates by month/day only, so it
+ *  applies every year until replaced with a verified, dated source.
+ *  Richer than Destination.rushMonths (which only ever drove a one-line
+ *  note on /plan/explore) — this is what /plan/details' date-overlap
+ *  advisory checks against. All seed values are placeholders. */
+export interface RushPeriod {
+  label: string;
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+  /** Always false for this seed set — not yet checked against KTDC/school calendars. */
+  verified: boolean;
+}
+
 export interface Destination {
   id: string;
   name: string;
@@ -42,6 +60,8 @@ export interface Destination {
   bestMonths: number[];
   /** Months (1-12) that tend to be crowded — shown as a rush-season note. */
   rushMonths: number[];
+  /** Named, dated crowded periods — see RushPeriod. */
+  rushPeriods: RushPeriod[];
 }
 
 export interface Place {
@@ -144,6 +164,34 @@ export const EMPTY_SERVICES: ServicesDraft = {
   extraSeatsArranged: false,
 };
 
+/** Whether a night needs a hotel room ("stay"), is spent travelling through
+ *  the night ("overnight" — adds a vehicle night-halt cost instead), or the
+ *  group simply goes home ("home" — needs neither). Used by
+ *  lib/plan/itinerary.ts (auto default) and the editable override below. */
+export type NightType = "stay" | "overnight" | "home";
+
+/** One day of the user-editable itinerary — just the place ids in the
+ *  order the user put them. See lib/plan/itinerary.ts's reconciliation
+ *  logic for how this is kept in sync with the cart and the chosen dates. */
+export interface ManualItineraryDay {
+  placeIds: string[];
+}
+
+/**
+ * The persisted, user-editable itinerary (drag/drop day assignment + order,
+ * "Unscheduled" overflow, and per-night type overrides). Null until the
+ * itinerary page's first auto-seed or the first manual edit — see
+ * lib/plan/itinerary.ts's reconcileManualItinerary()/getManualItinerary().
+ */
+export interface ManualItinerary {
+  days: ManualItineraryDay[];
+  /** Cart places not yet assigned to a day. */
+  unscheduled: string[];
+  /** Per-night override; index i = the night between day i and day i+1.
+   *  null = no explicit choice yet, use the auto heuristic default. */
+  nightTypeOverrides: (NightType | null)[];
+}
+
 export interface TripDraft {
   tripType: TripType | null;
   entryMode: EntryMode | null;
@@ -164,6 +212,9 @@ export interface TripDraft {
    *  estimate's stated 7-day validity window is measured from this. */
   estimateGeneratedAt: string | null;
   status: PlanStatus;
+  /** User-editable itinerary (day assignment/order + night-type overrides).
+   *  Null until first touched — see lib/plan/itinerary.ts. */
+  manualItinerary: ManualItinerary | null;
 }
 
 export const EMPTY_GROUP: GroupComposition = { total: 0, boys: 0, girls: 0, staff: 0 };
@@ -183,6 +234,7 @@ export const EMPTY_DRAFT: TripDraft = {
   budgetBasis: "perRoomNight",
   estimateGeneratedAt: null,
   status: "draft",
+  manualItinerary: null,
 };
 
 export const TRIP_TYPE_LABELS: Record<TripType, string> = {
@@ -248,6 +300,8 @@ export interface Vehicle {
   /** Large buses are often restricted on narrow ghat/hill roads — default
    *  false until verified per destination/route. */
   largeBusRestricted: boolean;
+  /** Null until a real partner is onboarded — see Stay.partnerId. */
+  partnerId: string | null;
   verified: boolean;
   fieldNote: string;
 }
@@ -274,8 +328,61 @@ export interface Activity {
   destinationId: string;
   perHeadPrice: number;
   durationHours: number;
+  /** Null until a real partner is onboarded — see Stay.partnerId. */
+  partnerId: string | null;
   verified: boolean;
   fieldNote: string;
+}
+
+// ============================================================
+// Ready routes — curated, pre-built itineraries an organizer can adopt in
+// one click instead of assembling a trip place by place. See
+// lib/plan/data/routes.json and the "Ready routes" tab on /plan/explore.
+// ============================================================
+
+export interface Route {
+  id: string;
+  title: string;
+  titleMl: string;
+  themes: Theme[];
+  tripTypes: TripType[];
+  days: number;
+  /** Place ids, in visit order. */
+  placeIds: string[];
+  notes: string;
+}
+
+// ============================================================
+// Revenue share model — internal only, never shown to the traveller. See
+// lib/plan/data/partners.json and lib/plan/revenue.ts.
+// ============================================================
+
+export type PartnerType = "ktdc" | "private_stay" | "ksrtc" | "private_operator" | "restaurant";
+
+export const PARTNER_TYPE_LABELS: Record<PartnerType, string> = {
+  ktdc: "KTDC property",
+  private_stay: "Private stay",
+  ksrtc: "KSRTC",
+  private_operator: "Private operator",
+  restaurant: "Restaurant",
+};
+
+export interface Partner {
+  id: string;
+  name: string;
+  type: PartnerType;
+  /** Percent of the gross item amount Trip.Console keeps. Placeholder
+   *  until real contracts are signed. Always 0 for type "ksrtc" — see
+   *  profitShareRate instead. */
+  commissionRate: number;
+  /** Only meaningful for type "ksrtc": trips run under the KSRTC label
+   *  share a slice of Trip.Console's own margin instead of KSRTC paying a
+   *  commission. Percent, placeholder. Null for every other partner type. */
+  profitShareRate: number | null;
+  revenueShareNote: string;
+  gstNote: string;
+  /** Always false for this seed set — confirm with CA / real contracts. */
+  verified: boolean;
 }
 
 export const ROUGH_DAYS_CHIPS: { label: string; value: number | null }[] = [

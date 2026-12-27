@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CounterInput } from "@/components/ui/counter-input";
@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { activitiesForDestinations, getDestination, getStay, getVehicle, VEHICLES } from "@/lib/plan/data";
-import { deriveItinerary, type ItineraryNight } from "@/lib/plan/itinerary";
+import { checkInOutLabel } from "@/lib/plan/format";
+import { getEffectiveItinerary, type ItineraryNight } from "@/lib/plan/itinerary";
 import { formatRupees, computeEstimate } from "@/lib/plan/estimate";
 import {
   computeRoomCounts,
@@ -38,6 +39,7 @@ function formatDate(iso: string): string {
 interface NightStayEditorProps {
   night: ItineraryNight;
   dayDate: string | null;
+  nextDayDate: string | null;
   group: GroupComposition;
   tripType: TripType | null;
   plan: { stayId: string | null; roomPlan: RoomPlan | null; earlyArrival: boolean };
@@ -46,7 +48,7 @@ interface NightStayEditorProps {
   onChange: (patch: { stayId?: string | null; roomPlan?: RoomPlan | null; earlyArrival?: boolean }) => void;
 }
 
-function NightStayEditor({ night, dayDate, group, tripType, plan, budgetPerHead, budgetBasis, onChange }: NightStayEditorProps) {
+function NightStayEditor({ night, dayDate, nextDayDate, group, tripType, plan, budgetPerHead, budgetBasis, onChange }: NightStayEditorProps) {
   const roomPlan = plan.roomPlan ?? defaultRoomPlan(tripType);
   const roomCounts = computeRoomCounts(group, roomPlan.sharing);
   const areaName = night.areaDestinationId ? getDestination(night.areaDestinationId)?.name : null;
@@ -72,6 +74,13 @@ function NightStayEditor({ night, dayDate, group, tripType, plan, budgetPerHead,
         {dayDate && <span className="text-sm text-text-grey tabular-nums">{formatDate(dayDate)}</span>}
         {areaName && <span className="text-sm text-navy">{areaName}</span>}
       </div>
+
+      {selectedStay && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-text-grey">
+          <Clock size={12} className="shrink-0" />
+          {checkInOutLabel(dayDate, selectedStay.checkInTime, nextDayDate, selectedStay.checkOutTime)}
+        </p>
+      )}
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select label="Room sharing" value={roomPlan.sharing} onChange={(e) => setSharing(e.target.value as SharingSize)}>
@@ -120,6 +129,10 @@ function NightStayEditor({ night, dayDate, group, tripType, plan, budgetPerHead,
                   <p className="text-xs text-text-grey">
                     {stay.type} · {stay.studentFriendly ? "Student friendly" : "Not student friendly"} · Estimate
                   </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-text-grey">
+                    <Clock size={11} className="shrink-0" />
+                    {checkInOutLabel(dayDate, stay.checkInTime, nextDayDate, stay.checkOutTime)}
+                  </p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-sm tabular-nums text-navy">{formatRupees(cost)}/night</span>
@@ -141,9 +154,21 @@ function NightStayEditor({ night, dayDate, group, tripType, plan, budgetPerHead,
 }
 
 export function ServicesView() {
-  const { draft, setNightStay, setVehicleSelections, setDayMeal, toggleActivity, setBudget, setExtraSeatsArranged } =
+  const { draft, isHydrated, setNightStay, setVehicleSelections, setDayMeal, toggleActivity, setBudget, setExtraSeatsArranged } =
     useTripDraft();
-  const itinerary = useMemo(() => deriveItinerary(draft), [draft]);
+  const itinerary = useMemo(() => getEffectiveItinerary(draft), [draft]);
+
+  if (!isHydrated) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <div className="h-7 w-56 animate-pulse rounded bg-navy/10" />
+        <div className="mt-8 flex flex-col gap-3">
+          <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+          <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+        </div>
+      </main>
+    );
+  }
 
   if (!itinerary) {
     return (
@@ -254,11 +279,13 @@ export function ServicesView() {
                   const existing = draft.services.stays.find((s) => s.nightIndex === night.nightIndex);
                   const plan = existing ?? { stayId: null, roomPlan: null, earlyArrival: false };
                   const day = itinerary.days[night.nightIndex];
+                  const nextDay = itinerary.days[night.nightIndex + 1];
                   return (
                     <NightStayEditor
                       key={night.nightIndex}
                       night={night}
                       dayDate={day?.date ?? null}
+                      nextDayDate={nextDay?.date ?? null}
                       group={group}
                       tripType={draft.tripType}
                       plan={plan}

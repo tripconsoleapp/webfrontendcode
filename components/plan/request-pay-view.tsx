@@ -61,6 +61,27 @@ export function RequestPayView({ requestId }: { requestId: string }) {
     );
   }
 
+  if (request.status !== "ready_to_pay") {
+    return (
+      <main className="mx-auto max-w-md px-4 py-8 sm:px-6">
+        <Link href={`/plan/requests/${requestId}`} className="flex items-center gap-1.5 text-sm text-text-grey hover:text-navy">
+          <ArrowLeft size={15} />
+          Back to request
+        </Link>
+        <h1 className="mt-4 text-2xl font-semibold text-navy">Nothing to pay right now</h1>
+        <p className="mt-2 text-base text-text-grey">
+          {request.status === "advance_paid" || request.status === "confirmed"
+            ? "The advance for this request has already been paid."
+            : request.status === "expired"
+              ? "The payment window for this request has closed."
+              : request.status === "cancelled"
+                ? "This request was cancelled."
+                : "This request isn't ready to pay yet — it's still waiting on partners."}
+        </p>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-md px-4 py-8 sm:px-6">
       <Link href={`/plan/requests/${requestId}`} className="flex items-center gap-1.5 text-sm text-text-grey hover:text-navy">

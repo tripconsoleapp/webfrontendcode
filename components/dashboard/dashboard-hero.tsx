@@ -9,11 +9,7 @@ import type { PlanTripRow } from "@/lib/plan/trips";
 
 const UNREAD_NOTIFICATIONS = 3;
 
-const QUICK_STARTS = [
-  { label: "Start from Scratch", href: "/trips/create/loading" },
-  { label: "Use a Template", href: "/templates" },
-  { label: "Plan a Pilgrimage", href: "/pilgrimage" },
-];
+const BROWSE_ROUTES_LINK = { label: "Browse ready routes", href: "/plan/explore?mode=routes" };
 
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1658051161493-1d311c4c7b4d?auto=format&fit=crop&w=1800&q=80";
 
@@ -68,7 +64,7 @@ export function DashboardHero({
       : mode === "next"
         ? `${nextTrip!.startDate ? formatTripDate(nextTrip!.startDate) : "Date not set"} · ${nextDays! > 0 ? `${nextDays} days to go` : nextDays === 0 ? "Today" : "Trip in progress"}`
         : "Create your first professional trip listing and bring every service together.";
-  const primaryLabel = mode === "draft" ? draftTrip!.actionLabel : mode === "next" ? nextTrip!.actionLabel : "Create Your First Listing";
+  const primaryLabel = mode === "draft" ? draftTrip!.actionLabel : mode === "next" ? nextTrip!.actionLabel : "Plan a trip";
   const primaryHref = mode === "draft" ? draftTrip!.actionHref : mode === "next" ? nextTrip!.actionHref : "/trips/new";
 
   const fadeUp = shouldReduce
@@ -153,17 +149,12 @@ export function DashboardHero({
             </Link>
 
             {mode === "new" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {QUICK_STARTS.map((option) => (
-                  <Link
-                    key={option.href}
-                    href={option.href}
-                    className="rounded-xl border border-white/25 px-4 py-2.5 font-body text-sm font-medium text-white/90 backdrop-blur-sm transition-colors hover:bg-white/10"
-                  >
-                    {option.label}
-                  </Link>
-                ))}
-              </div>
+              <Link
+                href={BROWSE_ROUTES_LINK.href}
+                className="rounded-xl border border-white/25 px-4 py-2.5 font-body text-sm font-medium text-white/90 transition-colors hover:bg-white/10"
+              >
+                {BROWSE_ROUTES_LINK.label}
+              </Link>
             ) : (
               <Link href="/trips/new" className="font-body text-sm font-medium text-white/90 underline-offset-4 transition-colors hover:text-white hover:underline">
                 + New Trip

@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,19 @@ import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { DEMO_MODE, DEMO_CREDENTIALS } from "@/lib/demo-backend";
 
+/** Only ever follow a same-site, relative path — never let a crafted
+ *  ?returnTo= value bounce a login through to an external site. */
+function safeReturnTo(value: string | null): string | null {
+  if (!value) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
+
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const [tab, setTab] = useState<"email" | "phone">("email");
   const [phone, setPhone] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -28,7 +38,7 @@ export function LoginForm() {
     setSubmitting(true);
     try {
       await login(identifier, password);
-      router.push("/dashboard");
+      router.push(returnTo ?? "/dashboard");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Something went wrong. Please try again."
@@ -57,7 +67,7 @@ export function LoginForm() {
     setSubmitting(true);
     try {
       await login(DEMO_CREDENTIALS.identifier, DEMO_CREDENTIALS.password);
-      router.push("/dashboard");
+      router.push(returnTo ?? "/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not start the demo session.");
     } finally {

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Minus, Plus, X, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getDestination, getPlaces } from "@/lib/plan/data";
+import { plural } from "@/lib/plan/format";
 import {
   daysNeeded,
   findFarLegs,
@@ -24,7 +25,7 @@ const PlanMap = dynamic(() => import("@/components/plan/plan-map"), {
 });
 
 export function CartView() {
-  const { draft, removePlace, setRoughDays } = useTripDraft();
+  const { draft, isHydrated, removePlace, setRoughDays } = useTripDraft();
   const [keepRegionConfirm, setKeepRegionConfirm] = useState(false);
 
   const cartPlaces = useMemo(() => getPlaces(draft.cart), [draft.cart]);
@@ -48,6 +49,22 @@ export function CartView() {
       }
     }
     setKeepRegionConfirm(false);
+  }
+
+  if (!isHydrated) {
+    return (
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="h-7 w-48 animate-pulse rounded bg-navy/10" />
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <div className="h-[420px] animate-pulse rounded-[20px] bg-navy/5 lg:h-[560px]" />
+          <div className="flex flex-col gap-3">
+            <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+            <div className="h-16 animate-pulse rounded-xl bg-navy/5" />
+            <div className="h-16 animate-pulse rounded-xl bg-navy/5" />
+          </div>
+        </div>
+      </main>
+    );
   }
 
   if (cartPlaces.length === 0) {
@@ -103,7 +120,7 @@ export function CartView() {
 
               {daysDiffer && (
                 <Button variant="outline" size="sm" onClick={() => setRoughDays(suggestedDays)}>
-                  Use {suggestedDays} days
+                  Use {plural(suggestedDays, "day")}
                 </Button>
               )}
             </div>

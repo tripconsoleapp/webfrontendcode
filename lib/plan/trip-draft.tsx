@@ -38,6 +38,7 @@ import {
   type DayMealPlan,
   type EntryMode,
   type GroupComposition,
+  type ManualItinerary,
   type RoomPlan,
   type TripDraft,
   type TripType,
@@ -131,11 +132,21 @@ function getDraftStore(userId: string): DraftStore {
 
 interface TripDraftContextValue {
   draft: TripDraft;
+  /** False while auth status is still "loading" — the per-user draft store
+   *  above briefly resolves to the "guest" bucket during that window, which
+   *  looks like an empty draft even when the real user's draft isn't. Pages
+   *  that render an "empty" state from the draft should wait for this to
+   *  be true first (show a skeleton instead) rather than flash empty. */
+  isHydrated: boolean;
   setTripType: (tripType: TripType) => void;
   setEntryMode: (entryMode: EntryMode) => void;
   setRoughDays: (days: number | null) => void;
   addPlace: (placeId: string) => void;
   removePlace: (placeId: string) => void;
+  /** Replaces the whole cart — used by "Use this route" (Ready routes), a
+   *  one-click adopt of a curated itinerary, as opposed to addPlace's
+   *  incremental add-one-at-a-time editing. */
+  setCart: (placeIds: string[]) => void;
   setGroup: (partial: Partial<GroupComposition>) => void;
   setStartDate: (date: string | null) => void;
   setEndDate: (date: string | null) => void;
@@ -148,13 +159,15 @@ interface TripDraftContextValue {
   setBudget: (perHead: number | null, basis: BudgetBasis) => void;
   setExtraSeatsArranged: (value: boolean) => void;
   setEstimateGeneratedAt: (iso: string) => void;
+  setManualItinerary: (next: ManualItinerary) => void;
   reset: () => void;
 }
 
 const TripDraftContext = createContext<TripDraftContextValue | null>(null);
 
 export function TripDraftProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
+  const isHydrated = status !== "loading";
   const userId = user?.userId ?? "guest";
   const store = useMemo(() => getDraftStore(userId), [userId]);
   const draft = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
@@ -179,6 +192,10 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
   const removePlace = useCallback(
     (placeId: string) =>
       store.update((d) => ({ ...d, cart: d.cart.filter((id) => id !== placeId) })),
+    [store]
+  );
+  const setCart = useCallback(
+    (placeIds: string[]) => store.update((d) => ({ ...d, cart: placeIds })),
     [store]
   );
   const setGroup = useCallback(
@@ -262,16 +279,22 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
     (iso: string) => store.update((d) => (d.estimateGeneratedAt ? d : { ...d, estimateGeneratedAt: iso })),
     [store]
   );
+  const setManualItinerary = useCallback(
+    (next: ManualItinerary) => store.update((d) => ({ ...d, manualItinerary: next })),
+    [store]
+  );
   const reset = useCallback(() => store.update(() => EMPTY_DRAFT), [store]);
 
   const value = useMemo<TripDraftContextValue>(
     () => ({
       draft,
+      isHydrated,
       setTripType,
       setEntryMode,
       setRoughDays,
       addPlace,
       removePlace,
+      setCart,
       setGroup,
       setStartDate,
       setEndDate,
@@ -284,15 +307,18 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
       setBudget,
       setExtraSeatsArranged,
       setEstimateGeneratedAt,
+      setManualItinerary,
       reset,
     }),
     [
       draft,
+      isHydrated,
       setTripType,
       setEntryMode,
       setRoughDays,
       addPlace,
       removePlace,
+      setCart,
       setGroup,
       setStartDate,
       setEndDate,
@@ -305,6 +331,7 @@ export function TripDraftProvider({ children }: { children: ReactNode }) {
       setBudget,
       setExtraSeatsArranged,
       setEstimateGeneratedAt,
+      setManualItinerary,
       reset,
     ]
   );

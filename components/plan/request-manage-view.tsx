@@ -8,7 +8,7 @@ import { CounterInput } from "@/components/ui/counter-input";
 import { scaleGroup, useTripRequestApi } from "@/lib/plan/api-mock";
 import type { RequestItem, TripRequest } from "@/lib/plan/api";
 import { computeEstimate, formatRupees } from "@/lib/plan/estimate";
-import { deriveItinerary } from "@/lib/plan/itinerary";
+import { getEffectiveItinerary } from "@/lib/plan/itinerary";
 
 export function RequestManageView({ requestId }: { requestId: string }) {
   const api = useTripRequestApi();
@@ -39,7 +39,7 @@ export function RequestManageView({ requestId }: { requestId: string }) {
     if (!request) return null;
     if (candidateTotal === request.draftSnapshot.group.total) return null;
     const previewDraft = { ...request.draftSnapshot, group: scaleGroup(request.draftSnapshot.group, candidateTotal) };
-    const previewItinerary = deriveItinerary(previewDraft);
+    const previewItinerary = getEffectiveItinerary(previewDraft);
     if (!previewItinerary) return null;
     return computeEstimate(previewDraft, previewItinerary).subtotal;
   }, [request, candidateTotal]);

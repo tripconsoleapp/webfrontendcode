@@ -4,7 +4,9 @@ import staysJson from "./data/stays.json";
 import vehiclesJson from "./data/vehicles.json";
 import mealsJson from "./data/meals.json";
 import activitiesJson from "./data/activities.json";
-import type { Activity, Destination, MealRateTable, Place, Stay, Theme, Vehicle } from "./types";
+import routesJson from "./data/routes.json";
+import partnersJson from "./data/partners.json";
+import type { Activity, Destination, MealRateTable, Partner, Place, Route, Stay, Theme, TripType, Vehicle } from "./types";
 
 export const DESTINATIONS: Destination[] = destinationsJson as Destination[];
 export const PLACES: Place[] = placesJson as Place[];
@@ -12,12 +14,29 @@ export const STAYS: Stay[] = staysJson as Stay[];
 export const VEHICLES: Vehicle[] = vehiclesJson as Vehicle[];
 export const MEAL_RATES: MealRateTable = mealsJson as unknown as MealRateTable;
 export const ACTIVITIES: Activity[] = activitiesJson as Activity[];
+export const ROUTES: Route[] = routesJson as Route[];
+export const PARTNERS: Partner[] = partnersJson as Partner[];
 
 const destinationById = new Map(DESTINATIONS.map((d) => [d.id, d]));
 const placeById = new Map(PLACES.map((p) => [p.id, p]));
 const stayById = new Map(STAYS.map((s) => [s.id, s]));
 const vehicleById = new Map(VEHICLES.map((v) => [v.id, v]));
 const activityById = new Map(ACTIVITIES.map((a) => [a.id, a]));
+const routeById = new Map(ROUTES.map((r) => [r.id, r]));
+const partnerById = new Map(PARTNERS.map((p) => [p.id, p]));
+
+export function getRoute(id: string): Route | undefined {
+  return routeById.get(id);
+}
+
+export function routesForTripType(tripType: TripType | null): Route[] {
+  if (!tripType) return ROUTES;
+  return ROUTES.filter((r) => r.tripTypes.includes(tripType));
+}
+
+export function getPartner(id: string): Partner | undefined {
+  return partnerById.get(id);
+}
 
 export function getStay(id: string): Stay | undefined {
   return stayById.get(id);
