@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTripContext } from "./use-trip-context";
+import { getServicesDraft } from "./listing-draft";
 import { computeHotelStayDates, HotelScheduleResult } from "./hotel-stays";
 
 export interface HotelScheduleState {
@@ -38,6 +39,7 @@ export function useHotelSchedule(): HotelScheduleState {
       startLocationName: trip.startLocationName,
       startLocationLat: trip.startLocationLat,
       startLocationLng: trip.startLocationLng,
+      services: getServicesDraft(),
       signal: controller.signal,
     })
       .then((result) => {

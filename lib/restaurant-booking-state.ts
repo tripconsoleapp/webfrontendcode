@@ -10,6 +10,7 @@
  */
 
 import type { ContactDetails, GuestDishSelection, MockPaymentMethod, MockRestaurantBooking, RestaurantSearchCriteria } from "./restaurant-booking-api";
+import { recordInboxBooking } from "./demo-inbox";
 
 const DRAFT_KEY = "tripconsole:restaurant-booking-draft";
 const BOOKINGS_KEY = "tripconsole:restaurant-bookings-mock";
@@ -124,6 +125,18 @@ function readAllBookings(): Record<string, MockRestaurantBooking> {
 }
 
 export function saveMockRestaurantBooking(booking: MockRestaurantBooking) {
+  if (booking.status === "CONFIRMED")
+    recordInboxBooking({
+      reference: booking.bookingReference,
+      kind: "restaurant",
+      title: booking.restaurantName,
+      location: booking.restaurantLocation,
+      serviceDate: `${booking.reservation.reservationDate} ${booking.reservation.reservationTime}`,
+      customer: booking.contact.name,
+      contact: booking.contact.phone || booking.contact.email,
+      quantity: `${booking.reservation.guestCount} guests`,
+      amount: booking.pricing.totalAmount,
+    });
   if (typeof window === "undefined") return;
   try {
     const all = readAllBookings();

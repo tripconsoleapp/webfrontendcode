@@ -4,12 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Clock, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Clock, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
-import { TripRecord, TripVerification, getServicesDraft, getTripRecord, saveTripRecord } from "@/lib/listing-draft";
-import { computeTripPricing, createCostSnapshot, createNotification, currentCostSnapshot, supersedeCostSnapshots } from "@/lib/trip-operations";
+import { TripRecord, TripVerification, getBackendTripId, getServicesDraft, getTripRecord, saveTripRecord } from "@/lib/listing-draft";
+import { useDemoInbox } from "@/lib/demo-inbox";
+import { DEMO_MODE } from "@/lib/demo-backend";
+import { useAuth } from "@/lib/auth-context";
+import { backendTripDecision, fetchTrip, submitTrip } from "@/lib/trip-api";
+import { sendTripInboxRequest } from "@/lib/trip-inbox";
+import { computeTripPricing, createCostSnapshot, createNotification, currentCostSnapshot, pricingDelta, supersedeCostSnapshots } from "@/lib/trip-operations";
+import { useFacilitationPercent } from "@/lib/facilitation-charge";
 
 const AFFECTED_LABEL: Record<NonNullable<TripVerification["affectedSection"]>, string> = {
   vehicle: "Transport",
@@ -27,12 +33,51 @@ const AFFECTED_HREF: Record<NonNullable<TripVerification["affectedSection"]>, (t
   passengers: (tripId) => `/trips/${tripId}/passengers`,
 };
 
+/** Records the admin's verdict on the current cost snapshot, with the
+ *  Organizer's notification. Returns null if there is nothing to decide. */
+function applyVerificationDecision(
+  tripId: string,
+  outcome: "approved" | "needs_changes",
+  notes: string | null,
+  affectedSection: NonNullable<TripVerification["affectedSection"]> | null
+): TripRecord | null {
+  const record = getTripRecord();
+  const snapshot = currentCostSnapshot(record.costSnapshots);
+  if (record.id !== tripId || !snapshot) return null;
+  const notification =
+    outcome === "approved"
+      ? createNotification({
+          type: "verification",
+          severity: "success",
+          title: "Trip verified",
+          message: `Your cost snapshot (version ${snapshot.version}) has been approved. Payment is now available.`,
+          actionHref: `/trips/${tripId}/payment`,
+        })
+      : createNotification({
+          type: "verification",
+          severity: "action_required",
+          title: "Changes requested",
+          message: notes ?? "TripConsole has requested changes to this submission.",
+          actionHref: `/trips/${tripId}/verification`,
+        });
+  const next: TripRecord = {
+    ...record,
+    status: outcome === "approved" && record.status === "submitted" ? "verified" : record.status,
+    verification: { status: outcome, reviewedAt: new Date().toISOString(), notes, affectedSection, snapshotId: snapshot.id },
+    notifications: [...record.notifications, notification],
+  };
+  saveTripRecord(next);
+  return next;
+}
+
 export function VerificationStatus({ tripId }: { tripId: string }) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
   const trip = useTripContext();
+  const charge = useFacilitationPercent();
   const [record, setRecord] = useState<TripRecord | null>(null);
   const startedReview = useRef(false);
+  const [resubmitError, setResubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     setRecord(getTripRecord());
@@ -50,6 +95,73 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
     return () => clearTimeout(t);
   }, [record, shouldReduce]);
 
+  // Demo inbox (lib/demo-inbox.ts): a snapshot waiting for verification is
+  // sent to the Admin Panel, and the admin's decision is applied here.
+  const inbox = useDemoInbox();
+  const waitingSnapshotId =
+    record && record.id === tripId && (record.verification.status === "pending" || record.verification.status === "in_review")
+      ? currentCostSnapshot(record.costSnapshots)?.id ?? null
+      : null;
+
+  useEffect(() => {
+    if (record && waitingSnapshotId) sendTripInboxRequest(record);
+  }, [record, waitingSnapshotId]);
+
+  const adminDecision = (() => {
+    if (!record || !waitingSnapshotId) return null;
+    const request = inbox.requests.find((r) => r.id === `trip:${record.id}`);
+    if (!request || request.snapshotId !== waitingSnapshotId || request.status === "pending") return null;
+    return request.history[request.history.length - 1] ?? null;
+  })();
+
+  // Backend mode: the trip was submitted to the backend (PATCH
+  // /trips/:id/status), and the Admin Panel decides it there. While it
+  // waits, check its status every few seconds.
+  const { status: authStatus, isDemoSession, authedFetch } = useAuth();
+  const useBackend = !DEMO_MODE && authStatus === "authenticated" && !isDemoSession;
+  useEffect(() => {
+    if (!useBackend || !waitingSnapshotId) return;
+    const backendTripId = getBackendTripId();
+    if (!backendTripId) return;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const decision = backendTripDecision(await fetchTrip(backendTripId, authedFetch));
+        if (cancelled || !decision) return;
+        const next =
+          decision.outcome === "approved"
+            ? applyVerificationDecision(tripId, "approved", null, null)
+            : applyVerificationDecision(
+                tripId,
+                "needs_changes",
+                decision.outcome === "rejected" ? `Rejected: ${decision.note}` : decision.note,
+                null
+              );
+        if (next) setRecord(next);
+      } catch {
+        // Offline or signed out: try again on the next tick.
+      }
+    };
+    void check();
+    const timer = setInterval(check, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [useBackend, waitingSnapshotId, tripId, authedFetch]);
+
+  useEffect(() => {
+    if (!adminDecision) return;
+    const t = setTimeout(() => {
+      const next =
+        adminDecision.status === "approved"
+          ? applyVerificationDecision(tripId, "approved", null, null)
+          : applyVerificationDecision(tripId, "needs_changes", adminDecision.reason, adminDecision.affectedSection ?? null);
+      if (next) setRecord(next);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [adminDecision, tripId]);
+
   if (!record) {
     return <div className="h-64 animate-pulse rounded-2xl bg-navy/[0.04]" />;
   }
@@ -64,45 +176,35 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
   }
 
   const snapshot = currentCostSnapshot(record.costSnapshots);
-  const livePricing = computeTripPricing(getServicesDraft(), { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
-  const approvedButStale = record.verification.status === "approved" && snapshot !== null && livePricing.total !== snapshot.total;
+  const livePricing = computeTripPricing(getServicesDraft(), { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, charge.percent);
+  const approvedButStale = record.verification.status === "approved" && snapshot !== null && pricingDelta(livePricing, snapshot) !== 0;
 
   function persist(next: TripRecord) {
     saveTripRecord(next);
     setRecord(next);
   }
 
-  function decide(outcome: "approved" | "needs_changes", notes: string | null, affectedSection: NonNullable<TripVerification["affectedSection"]> | null) {
-    if (!record || !snapshot) return;
-    const notification =
-      outcome === "approved"
-        ? createNotification({
-            type: "verification",
-            severity: "success",
-            title: "Trip verified",
-            message: `Your cost snapshot (version ${snapshot.version}) has been approved. Payment is now available.`,
-            actionHref: `/trips/${tripId}/payment`,
-          })
-        : createNotification({
-            type: "verification",
-            severity: "action_required",
-            title: "Changes requested",
-            message: notes ?? "TripConsole has requested changes to this submission.",
-            actionHref: `/trips/${tripId}/verification`,
-          });
-    const next: TripRecord = {
-      ...record,
-      status: outcome === "approved" && record.status === "submitted" ? "verified" : record.status,
-      verification: { status: outcome, reviewedAt: new Date().toISOString(), notes, affectedSection, snapshotId: snapshot.id },
-      notifications: [...record.notifications, notification],
-    };
-    persist(next);
-  }
-
-  function resubmit() {
+  async function resubmit() {
     if (!record) return;
+    if (useBackend) {
+      // The admin's "send back" put the backend trip in DRAFT: submit it
+      // again there, or the next status check reads the old decision.
+      const backendTripId = getBackendTripId();
+      if (!backendTripId) {
+        setResubmitError("This trip isn't saved to the server — go back to Trip Basics and try again.");
+        return;
+      }
+      try {
+        setResubmitError(null);
+        await submitTrip(backendTripId, authedFetch, charge.percent);
+      } catch (e) {
+        setResubmitError(e instanceof Error ? e.message : "Couldn't resubmit the trip.");
+        charge.reload();
+        return;
+      }
+    }
     const services = getServicesDraft();
-    const pricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
+    const pricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, charge.percent);
     const latest = currentCostSnapshot(record.costSnapshots);
     let costSnapshots = record.costSnapshots;
     if (!latest || latest.total !== pricing.total) {
@@ -136,20 +238,13 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
         <>
           <StatusCard icon={Clock} tone="active" title="Under Review" body="TripConsole is checking trip details, pricing, and the submitted cost snapshot." />
           <div className="rounded-2xl border border-dashed border-navy/20 p-6">
-            <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Demo · Reviewer Actions</p>
-            <p className="mt-1 font-body text-sm text-text-grey">This prototype has no live admin backend — use these controls to simulate the reviewer's decision.</p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <button type="button" onClick={() => decide("approved", null, null)} className="inline-flex items-center gap-1.5 rounded-full bg-navy px-5 py-2.5 font-body text-sm font-semibold text-white transition-colors hover:bg-navy/90">
-                <Check size={14} /> Approve
-              </button>
-              <button
-                type="button"
-                onClick={() => decide("needs_changes", "Transport capacity needs adjustment for the current passenger count.", "vehicle")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-navy/20 px-5 py-2.5 font-body text-sm font-semibold text-navy transition-colors hover:bg-navy/5"
-              >
-                Request Changes
-              </button>
-            </div>
+            <p className="font-body text-xs font-semibold uppercase tracking-wide text-text-grey">Demo · Admin Panel</p>
+            <p className="mt-1 font-body text-sm text-text-grey">
+              This request is in the Admin Panel under Trips &amp; Bookings. When an admin approves it or asks for changes, the result appears here.
+            </p>
+            <Link href="/admin/bookings" target="_blank" className="mt-3 inline-flex items-center gap-1.5 font-body text-sm font-semibold text-orange underline underline-offset-2">
+              Open the Admin Panel <ArrowRight size={13} />
+            </Link>
           </div>
         </>
       )}
@@ -172,6 +267,7 @@ export function VerificationStatus({ tripId }: { tripId: string }) {
           <button type="button" onClick={resubmit} className="inline-flex w-fit items-center gap-1.5 rounded-full bg-navy px-6 py-3 font-body text-sm font-semibold text-white transition-colors hover:bg-navy/90">
             Resubmit for Review
           </button>
+          {resubmitError && <p className="font-body text-sm text-red-700">{resubmitError}</p>}
         </>
       )}
 

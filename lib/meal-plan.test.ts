@@ -13,6 +13,7 @@ import {
   buildMealDaySchedule,
   computeTripDays,
   describeMealSchedule,
+  mealDayStops,
   mealScheduleConflict,
   reconcileMeals,
   TripDay,
@@ -339,6 +340,18 @@ function skippedMeal(overrides: Partial<MealInstance> = {}): MealInstance {
     check("10. scheduledDate is returned correctly", meta?.scheduledDate === "2026-04-05", meta);
     check("10. the engine's own warnings for this destination are passed through verbatim", JSON.stringify(meta?.warnings) === JSON.stringify(["Exceeds trip dates by 1 day"]));
     check("10. estimated is false and conflict is null for a clean match", meta?.estimated === false && meta?.conflict === null);
+  }
+
+  // 11 — a one-day trip (day visits only) still has one day of meals.
+  {
+    const visits = [stop("a", "A", 0), stop("b", "B", 0)];
+    const days = computeTripDays(mealDayStops(visits));
+    check("11. day visits only -> exactly one meal day, at the first stop", days.length === 1 && days[0].destinationId === "a", days);
+    const schedule = buildMealDaySchedule(mealDayStops(visits), [staySchedule("a", "A", "2026-04-05", 0)]);
+    check("11. that day is dated with the visit", schedule.length === 1 && schedule[0].date === "2026-04-05", schedule);
+    const mixed = computeTripDays(mealDayStops([stop("a", "A", 0), stop("b", "B", 2)]));
+    check("11. a route with a night is numbered by its nights, as before", mixed.length === 2 && mixed.every((d) => d.destinationId === "b"), mixed);
+    check("11. no stops -> no meal days", computeTripDays(mealDayStops([])).length === 0);
   }
 })();
 

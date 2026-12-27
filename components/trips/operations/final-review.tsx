@@ -7,7 +7,8 @@ import { ArrowRight, Check } from "lucide-react";
 import { formatCurrency, formatDateRange } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { getBackendTripId, getItineraryDraft, getServicesDraft, saveSubmittedTrip, ServicesDraft, ItineraryDraft } from "@/lib/listing-draft";
-import { computeTripCostBreakdown } from "@/lib/trip-operations";
+import { computeTripPricing, facilitationChargeLabel } from "@/lib/trip-operations";
+import { useFacilitationPercent } from "@/lib/facilitation-charge";
 import { CreateStepper } from "@/components/trips/create-stepper";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api-client";
@@ -26,6 +27,7 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
   const router = useRouter();
   const shouldReduce = useReducedMotion();
   const trip = useTripContext();
+  const charge = useFacilitationPercent();
   const { authedFetch } = useAuth();
 
   const [services, setServices] = useState<ServicesDraft | null>(null);
@@ -41,7 +43,8 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
     setItinerary(getItineraryDraft());
   }, []);
 
-  if (!services || !itinerary) {
+  // Never show a total worked out with an unconfirmed charge here.
+  if (!services || !itinerary || (!charge.ready && !charge.failed && !submitError && !submitting)) {
     return (
       <div className="flex flex-col gap-6">
         <CreateStepper activeIndex={4} tripId={tripId} />
@@ -50,7 +53,8 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
     );
   }
 
-  const cost = computeTripCostBreakdown(services);
+  const pricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, charge.percent);
+  const cost = pricing.serviceTotals;
   const allConfirmed = confirmedTerms && confirmedAvailability && confirmedPolicy;
   const destinationNames = Array.from(new Set(itinerary.days.map((d) => d.destinationName)));
   const includedServices = [
@@ -66,7 +70,7 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
     : { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.3 } } };
 
   async function handleSubmit() {
-    if (!allConfirmed || submitting) return;
+    if (!allConfirmed || submitting || !charge.ready) return;
 
     const backendTripId = getBackendTripId();
     if (!backendTripId) {
@@ -77,7 +81,7 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const backendTrip = await submitTrip(backendTripId, authedFetch);
+      const backendTrip = await submitTrip(backendTripId, authedFetch, charge.percent);
       saveSubmittedTrip({
         id: backendTrip.id,
         status: backendTrip.status,
@@ -91,6 +95,8 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
     } catch (err) {
       setSubmitting(false);
       setSubmitError(submitErrorMessage(err));
+      // The charge may be what changed: show the new total.
+      charge.reload();
     }
   }
 
@@ -161,10 +167,11 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
               <div className="flex items-center justify-between"><span className="text-text-grey">Stay</span><span>{cost.hotel > 0 ? formatCurrency(cost.hotel) : "—"}</span></div>
               <div className="flex items-center justify-between"><span className="text-text-grey">Meals</span><span>{cost.dining > 0 ? formatCurrency(cost.dining) : "—"}</span></div>
               <div className="flex items-center justify-between"><span className="text-text-grey">Activities</span><span>{cost.activities > 0 ? formatCurrency(cost.activities) : "—"}</span></div>
+              <div className="flex items-center justify-between"><span className="text-text-grey">{facilitationChargeLabel(pricing.facilitationPercent)}</span><span>{formatCurrency(pricing.facilitationCharge)}</span></div>
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-navy/10 pt-3">
               <span className="font-body text-sm font-semibold text-navy">Total</span>
-              <span className="font-heading text-xl font-bold text-navy">{formatCurrency(cost.total)}</span>
+              <span className="font-heading text-xl font-bold text-navy">{formatCurrency(pricing.total)}</span>
             </div>
           </div>
         </motion.div>
@@ -172,7 +179,9 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
 
       <div className="fixed inset-x-0 bottom-0 z-10 flex items-center justify-between gap-4 border-t border-navy/10 bg-white px-10 py-4 lg:left-60">
         <div className="flex min-w-0 flex-col gap-1">
-          {submitError ? (
+          {charge.failed ? (
+            <FormError message="Couldn't check the facilitation charge. Reload the page to try again." />
+          ) : submitError ? (
             <FormError message={submitError} />
           ) : (
             <span className="font-body text-xs text-text-grey">
@@ -184,7 +193,7 @@ export function FinalReview({ tripId }: { tripId?: string } = {}) {
           type="button"
           whileHover={allConfirmed && !submitting ? { y: -1 } : undefined}
           whileTap={allConfirmed && !submitting ? { scale: 0.98 } : undefined}
-          disabled={!allConfirmed || submitting}
+          disabled={!allConfirmed || submitting || !charge.ready}
           onClick={handleSubmit}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-orange px-8 py-4 font-body text-base font-medium text-white transition-colors hover:bg-orange/90 disabled:cursor-not-allowed disabled:opacity-40"
         >

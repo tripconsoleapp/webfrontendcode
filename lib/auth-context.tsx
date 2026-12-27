@@ -135,6 +135,10 @@ function toSessionUser(accessToken: string): SessionUser | null {
   };
 }
 
+/** Shown when an admin account is used on the organizer site, which it can't
+ *  create trips on. Admins sign in at /admin/login. */
+export const ADMIN_ACCOUNT_MESSAGE = "This is an admin account. Please use the admin login.";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -143,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Access token lives in a ref (not just state) so authedFetch's retry
   // logic always reads the latest value, even mid-render.
   const accessTokenRef = useRef<string | null>(null);
+  const refreshInFlightRef = useRef<Promise<string | null> | null>(null);
 
   const clearSession = useCallback(() => {
     accessTokenRef.current = null;
@@ -183,7 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Attempts a silent refresh using the stored refresh token. Returns the
    *  new access token on success, or null (and clears the session) on
    *  failure. Never throws. */
-  const refreshSession = useCallback(async (): Promise<string | null> => {
+  const runRefresh = useCallback(async (): Promise<string | null> => {
     const storedRefreshToken = readStoredRefreshToken();
     if (!storedRefreshToken) {
       clearSession();
@@ -204,13 +209,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: { refreshToken: storedRefreshToken },
       });
+      if (toSessionUser(tokens.accessToken)?.role === "ADMIN") {
+        clearSession();
+        return null;
+      }
       const sessionUser = applyTokens(tokens);
       return sessionUser ? tokens.accessToken : null;
-    } catch {
-      clearSession();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearSession();
+        return null;
+      }
+      // Anything else (the page was reloaded or closed while this was
+      // running, or the server couldn't be reached) says nothing about the
+      // session, so the stored token stays for the next page load.
+      // The pause lets a page that is being reloaded go away before it can
+      // redirect to the login page.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      accessTokenRef.current = null;
+      setUser(null);
+      setStatus("unauthenticated");
       return null;
     }
   }, [applyTokens, clearSession]);
+
+  /** One refresh at a time: callers that arrive while one is running share its
+   *  result. The backend replaces the refresh token on every use and treats a
+   *  second use of the old one as theft, ending the session, so two at once
+   *  (several requests hitting a 401 together, or React running the mount
+   *  effect twice in development) could log the user out. */
+  const refreshSession = useCallback((): Promise<string | null> => {
+    refreshInFlightRef.current ??= runRefresh().finally(() => {
+      refreshInFlightRef.current = null;
+    });
+    return refreshInFlightRef.current;
+  }, [runRefresh]);
 
   const authedFetch = useCallback(
     async <T,>(path: string, options: ApiFetchOptions = {}): Promise<T> => {
@@ -235,6 +268,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: { identifier, password },
       });
+      if (toSessionUser(tokens.accessToken)?.role === "ADMIN") {
+        try {
+          await apiFetch("/auth/logout", { method: "POST", accessToken: tokens.accessToken });
+        } catch {
+          // Best effort: the tokens are dropped here either way.
+        }
+        throw new ApiError(403, ADMIN_ACCOUNT_MESSAGE, null);
+      }
       const sessionUser = applyTokens(tokens);
       await fetchProfile(sessionUser);
     },

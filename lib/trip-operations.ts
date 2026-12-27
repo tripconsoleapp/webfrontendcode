@@ -73,10 +73,26 @@ export interface ContingencyRule {
 
 export const CONTINGENCY_RULE: ContingencyRule = { enabled: false, percentage: 5 };
 
+/** TripConsole's own charge, on top of the services. An admin sets the
+ *  percentage (lib/facilitation-charge.ts); the backend adds the same one to
+ *  the trip it stores, and payments use that total. This default is for demo
+ *  sessions and for trips saved before the percentage could be changed. */
+export const DEFAULT_FACILITATION_PERCENT = 5;
+
+export function facilitationChargeLabel(percent: number): string {
+  return `Facilitation charge (${percent}%)`;
+}
+
+export function facilitationCharge(servicesTotal: number, percent: number): number {
+  return Math.round((servicesTotal * percent) / 100);
+}
+
 export interface TripPricing {
   serviceTotals: TripCostBreakdown;
   subtotal: number;
   contingency: number;
+  facilitationCharge: number;
+  facilitationPercent: number;
   taxes: number;
   discounts: number;
   total: number;
@@ -87,19 +103,23 @@ export interface TripPricing {
 
 export function computeTripPricing(
   services: ServicesDraft,
-  participants: { passengerCount: number; participantBreakdown: ParticipantBreakdownEntry[] }
+  participants: { passengerCount: number; participantBreakdown: ParticipantBreakdownEntry[] },
+  facilitationPercent: number
 ): TripPricing {
   const serviceTotals = computeTripCostBreakdown(services);
   const subtotal = serviceTotals.total;
   const contingency = CONTINGENCY_RULE.enabled ? Math.round((subtotal * CONTINGENCY_RULE.percentage) / 100) : 0;
   const taxes = 0;
   const discounts = 0;
-  const total = subtotal + contingency + taxes - discounts;
+  const charge = facilitationCharge(subtotal + contingency, facilitationPercent);
+  const total = subtotal + contingency + charge + taxes - discounts;
   const pricingCount = pricingParticipantCount(participants.passengerCount, participants.participantBreakdown);
   return {
     serviceTotals,
     subtotal,
     contingency,
+    facilitationCharge: charge,
+    facilitationPercent,
     taxes,
     discounts,
     total,
@@ -124,6 +144,8 @@ export function createCostSnapshot(pricing: TripPricing, existing: CostSnapshot[
     createdAt: new Date().toISOString(),
     items: pricing.serviceTotals,
     contingency: pricing.contingency,
+    facilitationCharge: pricing.facilitationCharge,
+    facilitationPercent: pricing.facilitationPercent,
     taxes: pricing.taxes,
     discounts: pricing.discounts,
     total: pricing.total,
@@ -131,6 +153,18 @@ export function createCostSnapshot(pricing: TripPricing, existing: CostSnapshot[
     pricingParticipantCount: pricing.pricingParticipantCount,
     state: "current",
   };
+}
+
+/** The percentage a submitted trip keeps, whatever an admin sets later. */
+export function snapshotFacilitationPercent(snapshot: CostSnapshot | null): number {
+  return snapshot?.facilitationPercent ?? DEFAULT_FACILITATION_PERCENT;
+}
+
+/** How far the services' price has moved since the snapshot. Leaves the
+ *  facilitation charge out, so a snapshot saved before it was shown isn't
+ *  mistaken for a changed trip. */
+export function pricingDelta(pricing: TripPricing, snapshot: CostSnapshot): number {
+  return pricing.total - pricing.facilitationCharge - (snapshot.total - (snapshot.facilitationCharge ?? 0));
 }
 
 export function supersedeCostSnapshots(snapshots: CostSnapshot[]): CostSnapshot[] {

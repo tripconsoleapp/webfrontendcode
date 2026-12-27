@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { AlertTriangle, ArrowRight, Check, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { facilitationCharge, facilitationChargeLabel } from "@/lib/trip-operations";
+import { useFacilitationPercent } from "@/lib/facilitation-charge";
 import { formatCurrency } from "@/lib/mock-trips";
 import { useTripContext } from "@/lib/use-trip-context";
 import { ItineraryDraft, getBackendTripId, getItineraryDraft, getReviewReturnHref, getServicesDraft, saveItineraryDraft } from "@/lib/listing-draft";
@@ -18,6 +20,7 @@ import { FormError } from "@/components/ui/form-error";
 export function ItineraryReview({ template }: { template?: string }) {
   const router = useRouter();
   const trip = useTripContext();
+  const charge = useFacilitationPercent();
   const templateQuery = template ? `?template=${template}` : "";
   const { authedFetch } = useAuth();
 
@@ -215,9 +218,13 @@ export function ItineraryReview({ template }: { template?: string }) {
           <span className="text-text-grey">Hotels, meals &amp; activities (from itinerary)</span>
           <span>{formatCurrency(itineraryCost)}</span>
         </div>
+        <div className="flex items-center justify-between font-body text-sm text-navy">
+          <span className="text-text-grey">{facilitationChargeLabel(charge.percent)}</span>
+          <span>{formatCurrency(facilitationCharge(vehicleCost + itineraryCost, charge.percent))}</span>
+        </div>
         <div className="mt-2 flex items-center justify-between border-t border-navy/10 pt-2">
           <span className="font-body text-sm font-semibold text-navy">Total</span>
-          <span className="font-heading text-lg font-bold text-navy">{formatCurrency(vehicleCost + itineraryCost)}</span>
+          <span className="font-heading text-lg font-bold text-navy">{formatCurrency(vehicleCost + itineraryCost + facilitationCharge(vehicleCost + itineraryCost, charge.percent))}</span>
         </div>
       </div>
 

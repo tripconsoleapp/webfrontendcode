@@ -14,6 +14,11 @@ import { describeStaySchedule, nightsLabel } from "@/lib/hotel-stays";
 import { useHotelSchedule } from "@/lib/use-hotel-schedule";
 import { HotelContextHeader } from "./hotel-context-header";
 import { SkipStayDialog } from "./skip-stay-dialog";
+import { useSelectedTripTheme } from "@/lib/trip-theme-store";
+import { hotelThemeMatch, themeFirst } from "@/lib/theme-services";
+import { ThemeFitBadge, ThemeServicesBanner } from "@/components/trips/theme-services-banner";
+import { ListingSourceNote } from "@/components/trips/listing-source-note";
+import { usePlannerListings } from "@/lib/backend-catalog";
 
 type SortKey = "best" | "price-low" | "price-high" | "rating";
 
@@ -46,6 +51,9 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
   const [freeCancellationOnly, setFreeCancellationOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [skipOpen, setSkipOpen] = useState(false);
+  const tripTheme = useSelectedTripTheme();
+  const [themePicksFirst, setThemePicksFirst] = useState(true);
+  const [themeOnly, setThemeOnly] = useState(false);
 
   const stay = trip.ready
     ? getServicesDraft().hotel.stays.find((s) => s.destinationId === destinationId)
@@ -56,7 +64,8 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
   const templateQuery = template ? `?template=${template}` : "";
   const backHref = `/trips/create/services/hotel${templateQuery}`;
 
-  const allHotels = useMemo(() => getHotelsForDestination(destinationId), [destinationId]);
+  const sampleHotels = useMemo(() => getHotelsForDestination(destinationId), [destinationId]);
+  const { items: allHotels, source: listingSource, nearby } = usePlannerListings("hotel", destinationId, sampleHotels);
 
   const filtered = useMemo(() => {
     let list = allHotels.filter((h) => {
@@ -76,8 +85,14 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
       if (sortBy === "rating") return b.rating - a.rating;
       return b.rating - a.rating;
     });
+    if (tripTheme) {
+      const match = (h: Hotel) => hotelThemeMatch(h, tripTheme.id);
+      if (themeOnly && allHotels.some((h) => match(h).score > 0)) list = list.filter((h) => match(h).score > 0);
+      else if (themePicksFirst) list = themeFirst(list, match);
+    }
     return list;
-  }, [allHotels, search, maxPrice, minRating, types, amenities, breakfastOnly, freeCancellationOnly, sortBy]);
+  }, [allHotels, search, maxPrice, minRating, types, amenities, breakfastOnly, freeCancellationOnly, sortBy, tripTheme, themePicksFirst, themeOnly]);
+  const themeMatchCount = tripTheme ? allHotels.filter((h) => hotelThemeMatch(h, tripTheme.id).score > 0).length : 0;
 
   function toggleSet<T>(set: Set<T>, value: T, setter: (s: Set<T>) => void) {
     const next = new Set(set);
@@ -276,6 +291,21 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
         )}
       </AnimatePresence>
 
+      {tripTheme && (
+        <ThemeServicesBanner
+          theme={tripTheme}
+          matchCount={themeMatchCount}
+          total={allHotels.length}
+          noun="stays"
+          picksFirst={themePicksFirst}
+          onPicksFirst={setThemePicksFirst}
+          onlyTheme={themeOnly}
+          onOnlyTheme={setThemeOnly}
+        />
+      )}
+
+      <ListingSourceNote source={listingSource} count={allHotels.length} noun="stays" nearby={nearby} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-sm text-text-grey">
           {filtered.length} {filtered.length === 1 ? "stay" : "stays"} available
@@ -299,7 +329,7 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
 
       <AnimatePresence mode="popLayout">
         <motion.div
-          key={`${sortBy}-${search}-${maxPrice}-${minRating}-${types.size}-${amenities.size}-${breakfastOnly}-${freeCancellationOnly}`}
+          key={`${sortBy}-${search}-${maxPrice}-${minRating}-${types.size}-${amenities.size}-${breakfastOnly}-${freeCancellationOnly}-${themePicksFirst}-${themeOnly}`}
           variants={container}
           initial="hidden"
           animate="show"
@@ -340,6 +370,7 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
                       <Star size={13} className="fill-orange text-orange" /> {hotel.rating}
                     </span>
                   </div>
+                  {tripTheme && <ThemeFitBadge theme={tripTheme} match={hotelThemeMatch(hotel, tripTheme.id)} />}
                   <p className="font-body text-xs text-text-grey">{hotel.locationLabel}</p>
                   <p className="font-body text-xs text-text-grey">
                     {hotel.ratingLabel} &middot; {hotel.reviewCount} reviews
@@ -373,7 +404,13 @@ export function HotelResults({ destinationId, template }: { destinationId: strin
         </motion.div>
       </AnimatePresence>
 
-      {filtered.length === 0 && (
+      {listingSource === "backend" && allHotels.length === 0 && (
+        <p className="rounded-2xl bg-navy/[0.02] px-6 py-10 text-center font-heading text-base font-semibold text-navy">
+          No verified stays near this stop yet.
+        </p>
+      )}
+
+      {filtered.length === 0 && allHotels.length > 0 && (
         <div className="flex flex-col items-center gap-2 rounded-2xl bg-navy/[0.02] px-6 py-10 text-center">
           <p className="font-heading text-base font-semibold text-navy">No stays match these filters.</p>
           <button type="button" onClick={clearFilters} className="mt-1 font-body text-sm font-semibold text-orange underline underline-offset-2">

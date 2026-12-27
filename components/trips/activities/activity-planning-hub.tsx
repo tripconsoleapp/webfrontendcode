@@ -31,7 +31,7 @@ export function ActivityPlanningHub({ template }: { template?: string }) {
     let cancelled = false;
     (async () => {
       const draft = getServicesDraft();
-      let reconciled = reconcileActivityDestinations(draft.activities.destinations, trip.stops);
+      let reconciled = reconcileActivityDestinations(draft.activities.destinations, trip.activityStops);
 
       // Backend is authoritative once a real trip exists — recover any
       // confirmed activity selections already persisted there (e.g. after
@@ -91,7 +91,7 @@ export function ActivityPlanningHub({ template }: { template?: string }) {
           <Compass size={22} className="text-navy/40" />
           <p className="font-heading text-base font-semibold text-navy">No destinations to plan activities for yet.</p>
           <p className="max-w-sm font-body text-sm text-text-grey">
-            Add a destination with at least one night in the Destinations step to explore activities there.
+            Add a destination in the Destinations step to explore activities there.
           </p>
         </div>
       </div>
@@ -153,7 +153,8 @@ export function ActivityPlanningHub({ template }: { template?: string }) {
                   <h2 className="font-heading text-lg font-semibold text-navy">{dest.destinationName}</h2>
                   {stayDates && (
                     <p className="flex flex-wrap items-center gap-1.5 font-body text-sm text-text-grey">
-                      {formatStayDate(stayDates.checkIn)} &ndash; {formatStayDate(stayDates.checkOut)}
+                      {formatStayDate(stayDates.checkIn)}
+                      {stayDates.checkOut !== stayDates.checkIn && <> &ndash; {formatStayDate(stayDates.checkOut)}</>}
                       {stayDates.estimated && (
                         <span className="rounded-full bg-navy/[0.06] px-2 py-0.5 font-body text-xs font-medium text-text-grey">
                           Estimated

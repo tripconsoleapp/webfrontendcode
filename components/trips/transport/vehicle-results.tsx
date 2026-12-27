@@ -12,6 +12,8 @@ import {
   VehicleListing,
   getVehicleType,
 } from "@/lib/mock-vehicle-catalog";
+import { useVehicleFares } from "@/lib/backend-vehicle-fares";
+import { VehicleFareNote } from "./vehicle-fare-note";
 import {
   VehicleSelectionItem,
   getServicesDraft,
@@ -43,6 +45,7 @@ export function VehicleResults({
   const { passengerCount, isIndividual, ready } = useTripContext();
   const [sortBy, setSortBy] = useState<SortKey>("best");
   const [capacityFilter, setCapacityFilter] = useState<number | "any">("any");
+  const fares = useVehicleFares();
 
   const type = typeId ? getVehicleType(typeId) : undefined;
   const query = template ? `&template=${template}` : "";
@@ -79,7 +82,7 @@ export function VehicleResults({
     let list = baseListings;
     if (capacityFilter !== "any") list = list.filter((v) => v.capacity === capacityFilter);
     const sorted = [...list];
-    if (sortBy === "price") sorted.sort((a, b) => a.price - b.price);
+    if (sortBy === "price") sorted.sort((a, b) => fares.priceOf(a) - fares.priceOf(b));
     else if (sortBy === "rating") sorted.sort((a, b) => b.rating - a.rating);
     else
       sorted.sort(
@@ -88,7 +91,7 @@ export function VehicleResults({
           b.rating - a.rating
       );
     return sorted;
-  }, [baseListings, capacityFilter, sortBy, passengerCount]);
+  }, [baseListings, capacityFilter, sortBy, passengerCount, fares]);
 
   function handleSelect(listing: VehicleListing) {
     const listingType = getVehicleType(listing.typeId);
@@ -97,7 +100,8 @@ export function VehicleResults({
       name: listingType?.name ?? "Vehicle",
       capacity: listing.capacity,
       provider: listing.operator,
-      price: listing.price,
+      price: fares.priceOf(listing),
+      routeKm: fares.hasFare(listing.id) ? (fares.routeKm ?? undefined) : undefined,
       source: listing.source,
       ac: listing.ac,
       rating: listing.rating,
@@ -190,6 +194,8 @@ export function VehicleResults({
         )}
       </div>
 
+      <VehicleFareNote fares={fares} />
+
       <AnimatePresence mode="popLayout">
         <motion.div
           key={`${sortBy}-${capacityFilter}`}
@@ -263,7 +269,7 @@ export function VehicleResults({
                         Trip total
                       </p>
                       <p className="font-heading text-lg font-bold text-navy">
-                        {formatCurrency(listing.price)}
+                        {formatCurrency(fares.priceOf(listing))}
                       </p>
                     </div>
                     <motion.button

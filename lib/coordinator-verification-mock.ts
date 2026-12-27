@@ -1,5 +1,7 @@
 "use client";
 
+import { getInboxRequest } from "./demo-inbox";
+
 /**
  * Field Coordinator verification — Phase 11. Same sessionStorage-backed,
  * "frontend-only mock, swap later" convention as every other domain
@@ -191,7 +193,29 @@ function writeRecords(records: VerificationRequirementRecord[]) {
  *  phase asks for sample submitted documents, and a genuinely new
  *  Coordinator should show every requirement as "Not Submitted". */
 export function getVerificationRecords(): VerificationRequirementRecord[] {
-  return readRecords() ?? [];
+  return applyAdminDecisions(readRecords() ?? []);
+}
+
+/** The key the demo inbox uses for one submitted copy of a requirement. */
+export function inboxCopyKey(record: VerificationRequirementRecord) {
+  return `${record.submittedAt}:${record.fileName ?? "form"}`;
+}
+
+/** Applies the Admin Panel's decisions (lib/demo-inbox.ts) to
+ *  requirements still waiting for review. */
+function applyAdminDecisions(records: VerificationRequirementRecord[]): VerificationRequirementRecord[] {
+  const request = getInboxRequest("coordinator");
+  if (!request) return records;
+  let changed = false;
+  const next = records.map((r) => {
+    if (r.status !== "submitted" && r.status !== "under_review") return r;
+    const decided = request.documents.find((d) => d.key === r.slotId && d.submittedAt === inboxCopyKey(r));
+    if (!decided || (decided.status !== "approved" && decided.status !== "rejected")) return r;
+    changed = true;
+    return { ...r, status: decided.status, rejectionReason: decided.status === "rejected" ? decided.reason : undefined };
+  });
+  if (changed) writeRecords(next);
+  return next;
 }
 
 export function submitFileRequirement(input: {

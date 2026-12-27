@@ -81,9 +81,9 @@ export function DocumentCenter({ tripId }: { tripId: string }) {
       id: "route",
       name: "Route & Map Overview",
       description: "Destinations and stop order.",
-      status: trip.stops.length > 0 ? "ready" : "unavailable",
+      status: trip.activityStops.length > 0 ? "ready" : "unavailable",
       reason: "Available once destinations are configured.",
-      generate: () => [`ROUTE OVERVIEW`, `Start: ${trip.startLocationName}`, ...trip.stops.map((s, i) => `${i + 1}. ${s.name} — ${s.nights} night${s.nights === 1 ? "" : "s"}`)].join("\n"),
+      generate: () => [`ROUTE OVERVIEW`, `Start: ${trip.startLocationName}`, ...trip.activityStops.map((s, i) => `${i + 1}. ${s.name} — ${s.nights === 0 ? "day visit" : `${s.nights} night${s.nights === 1 ? "" : "s"}`}`)].join("\n"),
     },
     {
       id: "itinerary",
@@ -110,6 +110,7 @@ export function DocumentCenter({ tripId }: { tripId: string }) {
               `Accommodation: ${formatCurrency(snapshot.items.hotel)}`,
               `Meals: ${formatCurrency(snapshot.items.dining)}`,
               `Activities: ${formatCurrency(snapshot.items.activities)}`,
+              ...(snapshot.facilitationCharge ? [`Facilitation charge: ${formatCurrency(snapshot.facilitationCharge)}`] : []),
               `Total: ${formatCurrency(snapshot.total)}`,
               `Pricing basis: ${snapshot.pricingParticipantCount} participants`,
             ].join("\n")

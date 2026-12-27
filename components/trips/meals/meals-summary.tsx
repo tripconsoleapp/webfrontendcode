@@ -36,7 +36,7 @@ export function MealsSummary({ template }: { template?: string }) {
   // loading or if the fetch failed, `scheduleReady` stays false and
   // mealSchedule() returns null for every meal, never a false conflict.
   const scheduleReady = !scheduleLoading && Boolean(schedule);
-  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.stops, schedule!.stays) : [];
+  const daySchedule = scheduleReady ? buildMealDaySchedule(trip.mealStops, schedule!.stays) : [];
   const mealSchedule = (m: MealInstance) => (scheduleReady ? describeMealSchedule(m, daySchedule) : null);
 
   if (!meals) {

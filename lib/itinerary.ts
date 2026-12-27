@@ -13,10 +13,10 @@ import {
   ServicesDraft,
 } from "./listing-draft";
 import { getKeralaLocation, distanceBetween, driveHoursBetween } from "./kerala-locations";
-import { MEAL_LABELS } from "./meal-plan";
+import { MEAL_LABELS, mealDayStops } from "./meal-plan";
 import { MEAL_WINDOWS } from "./activity-plan";
 import { getRoadLeg, getRoadRoute, LatLng, RouteLeg } from "./routing";
-import { computeTripSchedule, DEFAULT_START_TIME as ENGINE_DEFAULT_START_TIME, ScheduledStop, TripScheduleStopInput } from "./trip-schedule";
+import { computeTripSchedule, DEFAULT_START_TIME as ENGINE_DEFAULT_START_TIME, ScheduledStop, TripSchedule, TripScheduleInput, TripScheduleStopInput } from "./trip-schedule";
 
 // ---------------------------------------------------------------------
 // Time helpers — all times are "HH:MM" 24h strings for one calendar date.
@@ -129,7 +129,7 @@ export function legacyMealDateMap(stops: DestinationStopSummary[], days: Itinera
 function buildLegacyMealDateMap(stops: DestinationStopSummary[], realArrivalDateByDestination: Map<string, string>): Map<number, string> {
   const map = new Map<number, string>();
   let legacyIndex = 1;
-  for (const stop of stops) {
+  for (const stop of mealDayStops(stops)) {
     const arrivalDate = realArrivalDateByDestination.get(stop.id);
     for (let n = 0; n < stop.nights; n++) {
       if (arrivalDate) map.set(legacyIndex, addDaysIso(arrivalDate, n));
@@ -137,6 +137,52 @@ function buildLegacyMealDateMap(stops: DestinationStopSummary[], realArrivalDate
     }
   }
   return map;
+}
+
+/** When a meal is eaten at a stop. A day visit can arrive after the usual
+ *  window opens, so the meal then starts on arrival; more than an hour after
+ *  the window closes it is left where it was, to show up as a conflict. */
+function mealTimes(mealType: MealInstance["mealType"], overnight: boolean, arrivalTime: string | null): [string, string] {
+  const [start, end] = MEAL_WINDOWS[mealType];
+  if (overnight || !arrivalTime) return [start, end];
+  const arrival = toMinutes(arrivalTime);
+  if (arrival <= toMinutes(start) || arrival > toMinutes(end) + 60) return [start, end];
+  return [arrivalTime, fromMinutes(Math.max(toMinutes(end), arrival + 60))];
+}
+
+/** Runs the scheduling engine so that a day visit lasts until the meals and
+ *  activities planned there are over, instead of the group leaving while
+ *  lunch is still to come. Stops are settled in route order, because a longer
+ *  visit moves every later arrival. Overnight stops are untouched. */
+export function scheduleAroundPlans(
+  input: TripScheduleInput,
+  services: Pick<ServicesDraft, "restaurant" | "activities">
+): TripSchedule {
+  const stops = [...input.stops];
+  let schedule = computeTripSchedule(input);
+  // Meal days follow `mealDayStops`: a route with a night has none on its day visits.
+  const mealStopId = stops.some((s) => s.nights > 0) ? null : stops[0]?.id;
+  for (let i = 0; i < stops.length; i++) {
+    const at = schedule.stops[i];
+    if (at.overnight || !at.date || !at.arrivalTime) continue;
+    const ends: string[] = [];
+    if (at.id === mealStopId) {
+      for (const meal of services.restaurant.meals) {
+        if (meal.status !== "confirmed" || meal.destinationId !== at.id || meal.dayIndex !== 1) continue;
+        ends.push(mealTimes(meal.mealType, false, at.arrivalTime)[1]);
+      }
+    }
+    const plan = services.activities.destinations.find((d) => d.destinationId === at.id);
+    if (plan?.status === "has_activities") {
+      for (const a of plan.activities) {
+        if (a.date === at.date) ends.push(a.endTime > a.startTime ? a.endTime : "23:59");
+      }
+    }
+    if (ends.length === 0) continue;
+    stops[i] = { ...stops[i], stayUntil: ends.sort()[ends.length - 1] };
+    schedule = computeTripSchedule({ ...input, stops });
+  }
+  return schedule;
 }
 
 /** Shared by the arrivals and stays loops in `generateItinerary()` (Phase
@@ -162,7 +208,7 @@ function pushConfirmedMealBlocks(
   for (const meal of meals) {
     if (meal.status !== "confirmed" || meal.destinationId !== s.id) continue;
     if (mealDateMap.get(meal.dayIndex) !== date) continue;
-    const [start, end] = MEAL_WINDOWS[meal.mealType];
+    const [start, end] = mealTimes(meal.mealType, s.overnight, s.arrivalTime);
     blocks.push({
       id: generateBlockId(),
       type: "meal",
@@ -586,7 +632,7 @@ export function generateItinerary(input: GenerationInput): ItineraryDraft {
     nights: s.nights,
   }));
 
-  const schedule = computeTripSchedule({
+  const schedule = scheduleAroundPlans({
     startLocation: { id: startLocationId, name: startLocationName || "the starting point" },
     tripStartDate: startDate,
     tripEndDate: endDate,
@@ -598,7 +644,7 @@ export function generateItinerary(input: GenerationInput): ItineraryDraft {
     stops: scheduleStops,
     roadLegs: effectiveRoadLegs,
     returnLeg: effectiveReturnLeg,
-  });
+  }, services);
 
   const scheduledById = new Map<string, ScheduledStop>(schedule.stops.map((s) => [s.id, s]));
   const effectiveStartTime = startTime ?? ENGINE_DEFAULT_START_TIME;
@@ -734,6 +780,16 @@ export function generateItinerary(input: GenerationInput): ItineraryDraft {
       if (destActivities?.status === "has_activities") {
         for (const activity of destActivities.activities) {
           if (activity.date !== date) continue;
+          // Overlapping the drive is flagged with the other overlaps; an
+          // activity that is over before the drive even starts would not be.
+          if (!s.overnight && s.arrivalTime && activity.startTime < activity.endTime && activity.endTime <= startOfLeg) {
+            dayConflicts.push({
+              id: `conf_early_${activity.id}`,
+              level: "error",
+              message: `${activity.name} is at ${activity.startTime}, before the group reaches ${s.name} at ${s.arrivalTime}.`,
+              blockIds: [],
+            });
+          }
           blocks.push({
             id: generateBlockId(),
             type: "activity",

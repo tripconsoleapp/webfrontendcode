@@ -24,6 +24,10 @@ export interface VehicleSelectionItem {
   capacity: number;
   provider: string;
   price: number;
+  /** The round-trip road km `price` was worked out for, when it is the
+   *  backend fare (lib/backend-vehicle-fares.ts); the backend prices the
+   *  vehicle from it. */
+  routeKm?: number;
   source: "private" | "ksrtc";
   ac: boolean;
   rating: number;
@@ -577,6 +581,9 @@ export interface CostSnapshot {
   createdAt: string;
   items: TripCostSnapshot;
   contingency: number;
+  /** Missing on snapshots saved before the charge was shown. */
+  facilitationCharge?: number;
+  facilitationPercent?: number;
   taxes: number;
   discounts: number;
   total: number;
@@ -604,7 +611,7 @@ export type PaymentStatus = "locked" | "unlocked" | "pending" | "partially_paid"
 export type PaymentPlanType = "full" | "advance_balance";
 export type PaymentMethod = "card" | "upi" | "netbanking";
 export type PaymentAttemptStatus = "processing" | "succeeded" | "failed" | "pending";
-export type PaymentAttemptType = "full" | "advance" | "balance";
+export type PaymentAttemptType = "full" | "advance" | "balance" | "split";
 
 /** Fixed the moment the organizer chooses it, against one specific
  *  approved snapshot. A later snapshot (a service changed and was
@@ -887,6 +894,9 @@ export function resetTripDraft() {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem(STORAGE_KEY);
+    // The trip theme (lib/trip-theme-store.ts) belongs to this draft too.
+    window.sessionStorage.removeItem("tripconsole:trip-theme");
+    window.sessionStorage.removeItem("tripconsole:theme-picks");
   } catch {
     // sessionStorage unavailable — nothing to clear, the in-memory state
     // for this session was never going to survive anyway.

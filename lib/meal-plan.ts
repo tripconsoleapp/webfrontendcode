@@ -45,6 +45,16 @@ export interface TripDay {
   destinationName: string;
 }
 
+/** The stops whose days get meals: the overnight ones. A route with only day
+ *  visits (a one-day trip) still has one day to eat on, so its first stop
+ *  stands in for that day. Everything that numbers or dates meal days starts
+ *  from this, so "Day 1" means the same day everywhere. */
+export function mealDayStops(allStops: DestinationStopSummary[]): DestinationStopSummary[] {
+  const overnight = allStops.filter((s) => s.nights > 0);
+  if (overnight.length > 0) return overnight;
+  return allStops.slice(0, 1).map((s) => ({ ...s, nights: 1 }));
+}
+
 /** Expands the real overnight stops into one entry per day — a 2-night stop
  *  at Munnar becomes Day 1 and Day 2, both "Munnar". Never invents days
  *  beyond what the actual route calls for. */

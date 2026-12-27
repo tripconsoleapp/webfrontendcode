@@ -9,7 +9,7 @@ import { formatCurrency } from "@/lib/mock-trips";
 import { MEAL_LABELS } from "@/lib/meal-plan";
 import { useTripContext } from "@/lib/use-trip-context";
 import { ServicesDraft, TripRecord, getServicesDraft, getTripRecord } from "@/lib/listing-draft";
-import { computeTripPricing, currentCostSnapshot, formatCostDelta, TripPricing } from "@/lib/trip-operations";
+import { facilitationChargeLabel, snapshotFacilitationPercent, pricingDelta, computeTripPricing, currentCostSnapshot, formatCostDelta, TripPricing } from "@/lib/trip-operations";
 
 type SectionKey = "vehicle" | "hotel" | "restaurant" | "activities";
 
@@ -47,9 +47,9 @@ export function CostConsole({ tripId }: { tripId: string }) {
     );
   }
 
-  const pricing: TripPricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown });
   const snapshot = currentCostSnapshot(record.costSnapshots);
-  const delta = snapshot ? pricing.total - snapshot.total : 0;
+  const pricing: TripPricing = computeTripPricing(services, { passengerCount: trip.passengerCount, participantBreakdown: trip.participantBreakdown }, snapshotFacilitationPercent(snapshot));
+  const delta = snapshot ? pricingDelta(pricing, snapshot) : 0;
   const changedSince = snapshot
     ? {
         vehicle: pricing.serviceTotals.vehicle - snapshot.items.vehicle,
@@ -76,7 +76,7 @@ export function CostConsole({ tripId }: { tripId: string }) {
       <div>
         <p className="font-body text-sm font-semibold uppercase tracking-wide text-orange">{record.reference} &middot; Cost Console</p>
         <h1 className="mt-1 font-heading text-2xl font-bold text-navy">{trip.tripName || "Trip Cost"}</h1>
-        <p className="mt-1 font-body text-sm text-text-grey">{trip.passengerCount} travelers &middot; {trip.stops.length} destination{trip.stops.length === 1 ? "" : "s"}</p>
+        <p className="mt-1 font-body text-sm text-text-grey">{trip.passengerCount} travelers &middot; {trip.activityStops.length} destination{trip.activityStops.length === 1 ? "" : "s"}</p>
       </div>
 
       {delta !== 0 && (
@@ -232,6 +232,7 @@ export function CostConsole({ tripId }: { tripId: string }) {
         <div className="flex flex-col gap-2 font-body text-sm text-navy">
           <div className="flex items-center justify-between"><span className="text-text-grey">Subtotal</span><span>{formatCurrency(pricing.subtotal)}</span></div>
           {pricing.contingency > 0 && <div className="flex items-center justify-between"><span className="text-text-grey">Contingency</span><span>{formatCurrency(pricing.contingency)}</span></div>}
+          <div className="flex items-center justify-between"><span className="text-text-grey">{facilitationChargeLabel(pricing.facilitationPercent)}</span><span>{formatCurrency(pricing.facilitationCharge)}</span></div>
           {pricing.taxes > 0 && <div className="flex items-center justify-between"><span className="text-text-grey">Taxes</span><span>{formatCurrency(pricing.taxes)}</span></div>}
           {pricing.discounts > 0 && <div className="flex items-center justify-between"><span className="text-text-grey">Discounts</span><span>-{formatCurrency(pricing.discounts)}</span></div>}
         </div>

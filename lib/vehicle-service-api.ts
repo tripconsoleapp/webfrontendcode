@@ -48,6 +48,7 @@ interface VehicleServiceMetadata {
   provider: string;
   capacity: number;
   price: number;
+  routeKm?: number;
   source: "private" | "ksrtc";
   ac: boolean;
   rating: number;
@@ -62,6 +63,7 @@ function toVehicleServiceDto(vehicle: VehicleSelectionItem) {
     provider: vehicle.provider,
     capacity: vehicle.capacity,
     price: vehicle.price,
+    ...(vehicle.routeKm ? { routeKm: vehicle.routeKm } : {}),
     source: vehicle.source,
     ac: vehicle.ac,
     rating: vehicle.rating,
@@ -153,6 +155,7 @@ export function vehicleServicesToSelection(services: BackendTripService[]): Vehi
         capacity: m.capacity,
         provider: m.provider,
         price: m.price,
+        ...(m.routeKm ? { routeKm: m.routeKm } : {}),
         source: m.source,
         ac: m.ac,
         rating: m.rating,

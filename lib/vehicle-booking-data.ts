@@ -517,6 +517,86 @@ export const MOCK_KSRTC_SERVICES: KsrtcService[] = [
   }),
 ];
 
+// ─────────────────────────────────────────────────────────────
+// Demo KSRTC timetable — generated, deterministic services on the
+// popular Kerala routes (both directions), so most pickup/drop pairs in
+// VEHICLE_LOCATIONS return results instead of an empty list. Distances
+// come from computeDistanceKm; fares and durations from the per-bus-type
+// profile below. Route directions already covered by the hand-written
+// services above are skipped.
+// ─────────────────────────────────────────────────────────────
+
+const KSRTC_ROUTE_PAIRS: [string, string][] = [
+  ["kochi", "munnar"], ["kochi", "thekkady"], ["kochi", "alappuzha"], ["kochi", "kovalam"],
+  ["kochi", "trivandrum"], ["kochi", "kozhikode"], ["kochi", "thrissur"], ["kochi", "kottayam"],
+  ["kochi", "wayanad"], ["kochi", "palakkad"], ["kochi", "kannur"], ["kochi", "kollam"],
+  ["trivandrum", "kollam"], ["trivandrum", "alappuzha"], ["trivandrum", "kottayam"], ["trivandrum", "thekkady"],
+  ["trivandrum", "kozhikode"], ["trivandrum", "kovalam"], ["alappuzha", "kottayam"], ["alappuzha", "kollam"],
+  ["kottayam", "thekkady"], ["kottayam", "munnar"], ["munnar", "thekkady"], ["thrissur", "palakkad"],
+  ["thrissur", "kozhikode"], ["kozhikode", "wayanad"], ["kozhikode", "kannur"], ["kannur", "kasaragod"],
+  ["kannur", "wayanad"], ["kozhikode", "kasaragod"], ["palakkad", "kozhikode"],
+];
+
+/** Hill-station ends run slower on ghat roads. */
+const KSRTC_HILL_STOPS = new Set(["munnar", "thekkady", "wayanad"]);
+
+const KSRTC_DEMO_PROFILES = [
+  { busType: "Garuda Maharaja (AC Volvo)", farePerKm: 2.6, kmph: 48, totalSeats: 36, departure: "06:00", minFare: 150 },
+  { busType: "Super Fast", farePerKm: 1.25, kmph: 42, totalSeats: 48, departure: "09:15", minFare: 60 },
+  { busType: "Fast Passenger", farePerKm: 1.0, kmph: 36, totalSeats: 50, departure: "14:30", minFare: 45 },
+  { busType: "Super Deluxe Night Service", farePerKm: 1.6, kmph: 45, totalSeats: 40, departure: "21:30", minFare: 120 },
+];
+
+function ksrtcSeed(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i++) h = (h * 31 + input.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function addMinutesToTime(time: string, minutes: number): string {
+  const [h, m] = time.split(":").map(Number);
+  const total = (h * 60 + m + minutes) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function buildDemoKsrtcTimetable(existing: KsrtcService[]): KsrtcService[] {
+  const covered = new Set(existing.map((s) => `${s.departureLocationId}>${s.arrivalLocationId}`));
+  const services: KsrtcService[] = [];
+  for (const [a, b] of KSRTC_ROUTE_PAIRS) {
+    for (const [from, to] of [[a, b], [b, a]] as const) {
+      if (covered.has(`${from}>${to}`)) continue;
+      const km = computeDistanceKm(from, to);
+      const hill = KSRTC_HILL_STOPS.has(from) || KSRTC_HILL_STOPS.has(to);
+      // Short hops (< 120 km) don't get an overnight service.
+      const profiles = km < 120 ? KSRTC_DEMO_PROFILES.slice(0, 3) : KSRTC_DEMO_PROFILES;
+      profiles.forEach((p, idx) => {
+        const id = `ksrtc-demo-${from}-${to}-${idx + 1}`;
+        const seed = ksrtcSeed(id);
+        const speed = hill ? p.kmph * 0.8 : p.kmph;
+        const durationMin = Math.round(((km / speed) * 60) / 5) * 5;
+        // Stagger departures per route so every route doesn't leave at the same minute.
+        const departureTime = addMinutesToTime(p.departure, (seed % 7) * 10);
+        services.push(
+          ksrtc({
+            id,
+            busType: p.busType,
+            departureLocationId: from,
+            arrivalLocationId: to,
+            departureTime,
+            arrivalTime: addMinutesToTime(departureTime, durationMin),
+            farePerSeat: Math.max(p.minFare, Math.round((km * p.farePerKm) / 5) * 5),
+            totalSeats: p.totalSeats,
+            availableSeats: 3 + (seed % (p.totalSeats - 5)),
+          })
+        );
+      });
+    }
+  }
+  return services;
+}
+
+MOCK_KSRTC_SERVICES.push(...buildDemoKsrtcTimetable(MOCK_KSRTC_SERVICES));
+
 export function getKsrtcServiceById(serviceId: string): KsrtcService | null {
   return MOCK_KSRTC_SERVICES.find((s) => s.id === serviceId) ?? null;
 }

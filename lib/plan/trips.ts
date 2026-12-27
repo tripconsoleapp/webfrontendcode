@@ -2,7 +2,9 @@
  * Single read path for "this user's trips" on the dashboard and My Trips —
  * combines the /plan draft (lib/plan/trip-draft.tsx) and the booking
  * requests service layer (lib/plan/api-mock.ts) into one list, scoped to
- * one user the same way both of those already are. Replaces the old
+ * one user the same way both of those already are. Trips submitted from the
+ * /trips/create builder live in the backend; lib/submitted-trips.ts loads
+ * them as the same rows and the pages put the two together. Replaces the old
  * lib/user-trips.ts (legacy /trips/create model) as the dashboard/My
  * Trips data source — that file is untouched and still backs the legacy
  * builder, but nothing here reads from it except the explicit `?demo=1`
@@ -20,6 +22,9 @@ import type { SessionUser } from "@/lib/auth-context";
 
 export type PlanTripGroupState =
   | "draft"
+  | "changes_requested"
+  | "under_review"
+  | "approved"
   | "waiting_for_partners"
   | "ready_to_pay"
   | "confirmed"
@@ -27,7 +32,10 @@ export type PlanTripGroupState =
   | "cancelled";
 
 export const GROUP_STATE_ORDER: PlanTripGroupState[] = [
+  "changes_requested",
   "draft",
+  "under_review",
+  "approved",
   "waiting_for_partners",
   "ready_to_pay",
   "confirmed",
@@ -37,6 +45,9 @@ export const GROUP_STATE_ORDER: PlanTripGroupState[] = [
 
 export const GROUP_STATE_LABELS: Record<PlanTripGroupState, string> = {
   draft: "Draft",
+  changes_requested: "Changes requested",
+  under_review: "Waiting for approval",
+  approved: "Approved",
   waiting_for_partners: "Waiting for partners",
   ready_to_pay: "Ready to pay",
   confirmed: "Confirmed",
@@ -46,7 +57,8 @@ export const GROUP_STATE_LABELS: Record<PlanTripGroupState, string> = {
 
 export interface PlanTripRow {
   id: string;
-  kind: "draft" | "request";
+  /** "submitted": a trip submitted to the backend (lib/submitted-trips.ts). */
+  kind: "draft" | "request" | "submitted";
   groupState: PlanTripGroupState;
   title: string;
   startDate: string | null;
@@ -212,6 +224,7 @@ export function getTripStats(rows: PlanTripRow[]): PlanTripStats {
   const upcoming = rows.filter(
     (r) =>
       r.groupState !== "draft" &&
+      r.groupState !== "changes_requested" &&
       r.groupState !== "cancelled" &&
       r.groupState !== "completed" &&
       r.startDate !== null &&
@@ -241,7 +254,7 @@ export function getDraftRow(rows: PlanTripRow[]): PlanTripRow | null {
  *  in the past) the most recently dated one, so the hero always has a real
  *  trip to show once the user has any non-draft rows at all. */
 export function getNextTripRow(rows: PlanTripRow[]): PlanTripRow | null {
-  const nonDraft = rows.filter((r) => r.kind === "request" && r.startDate !== null);
+  const nonDraft = rows.filter((r) => r.kind !== "draft" && r.groupState !== "cancelled" && r.startDate !== null);
   if (nonDraft.length === 0) return null;
   const upcoming = nonDraft
     .filter((r) => !isPastDate(r.startDate))

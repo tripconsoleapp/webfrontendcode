@@ -15,6 +15,8 @@
  * page loads, per the no-fake-live-inventory requirement.
  */
 
+import { MORE_PLACES, type PlaceImage } from "./more-places";
+
 export type ActivityCategory = "Adventure" | "Nature" | "Tours" | "Culture" | "Wildlife" | "Water Sports";
 export type Difficulty = "Easy" | "Moderate" | "Challenging";
 
@@ -95,6 +97,12 @@ export const ACTIVITY_DESTINATIONS: ActivityDestination[] = [
   { id: "sabarimala", name: "Sabarimala", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1644773182204-f0bf03cae0cb?auto=format&fit=crop&w=800&q=80" },
   { id: "erumeli", name: "Erumeli", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1644773182204-f0bf03cae0cb?auto=format&fit=crop&w=800&q=80" },
   { id: "ambalapuzha", name: "Ambalapuzha", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1644773182204-f0bf03cae0cb?auto=format&fit=crop&w=800&q=80" },
+  { id: "disc-varkala", name: "Varkala", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80" },
+  { id: "disc-vagamon", name: "Vagamon", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1598091383021-15ddea10925d?auto=format&fit=crop&w=800&q=80" },
+  { id: "disc-athirappilly", name: "Athirappilly", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80" },
+  { id: "disc-thrissur", name: "Thrissur", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=800&q=80" },
+  { id: "disc-pathanamthitta", name: "Pathanamthitta", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80" },
+  { id: "disc-thiruvananthapuram", name: "Thiruvananthapuram", region: "Kerala", heroImage: "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=800&q=80" },
 ];
 
 const IMG = {
@@ -114,6 +122,42 @@ const IMG = {
   kozhikodeBeach: "https://images.unsplash.com/photo-1540202404-a2f29016b523?auto=format&fit=crop&w=1200&q=80",
   kannurFort: "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1200&q=80",
 };
+
+// ---------- Six more destinations (lib/more-places.ts) ----------
+function moreActivities(): Activity[] {
+  const image: Record<PlaceImage, string> = { beach: IMG.kozhikodeBeach, hill: IMG.mountainSunrise, forest: IMG.forestMonastery, heritage: IMG.heritageWalk, town: IMG.heritageWalk, lake: IMG.backwater, pool: IMG.kayak };
+  return MORE_PLACES.flatMap((place) =>
+    place.activities.map((a): Activity => ({
+      id: `${place.id}-${a.slug.replace(/^[a-z]+-/, "")}`,
+      destinationId: place.id,
+      name: a.name,
+      category: a.category,
+      heroImage: image[a.image],
+      galleryImages: [IMG.localFood],
+      rating: a.rating,
+      reviewCount: a.reviews,
+      durationHours: a.durationHours,
+      difficulty: a.difficulty,
+      location: a.area,
+      shortDescription: a.description,
+      fullDescription: `${a.description} Highlights: ${a.highlights.join(", ")}.`,
+      highlights: a.highlights,
+      included: a.included,
+      excluded: a.excluded,
+      meetingPoint: a.meetingPoint,
+      cancellationPolicy: "Free cancellation up to 24 hours before start time.",
+      ticketTypes:
+        a.pricing === "per_group"
+          ? [{ id: "group", label: `Group (up to ${a.capacity})`, price: a.price, maxPerBooking: 3 }]
+          : [
+              { id: "adult", label: "Adult", price: a.price },
+              { id: "child", label: "Child", price: Math.round((a.price * 0.6) / 10) * 10, ageLabel: "5–12 years" },
+            ],
+      timesAvailable: a.times,
+      capacityPerSlot: a.capacity,
+    }))
+  );
+}
 
 export const ACTIVITIES: Activity[] = [
   {
@@ -1788,6 +1832,7 @@ export const ACTIVITIES: Activity[] = [
     timesAvailable: ["09:30", "15:30"],
     capacityPerSlot: 15,
   },
+  ...moreActivities(),
 ];
 
 export function getActivitiesForDestination(destinationId: string) {

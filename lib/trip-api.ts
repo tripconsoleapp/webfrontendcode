@@ -71,10 +71,40 @@ export async function createTrip(
  */
 export async function submitTrip(
   tripId: string,
-  authedFetch: <T>(path: string, options?: ApiFetchOptions) => Promise<T>
+  authedFetch: <T>(path: string, options?: ApiFetchOptions) => Promise<T>,
+  /** The facilitation charge shown to the organizer. The backend refuses
+   *  the submission when an admin has changed it since. */
+  expectedChargePercent: number
 ): Promise<BackendTrip> {
   return authedFetch<BackendTrip>(`/trips/${tripId}/status`, {
     method: "PATCH",
-    body: { status: "UNDER_REVIEW", declarationsConfirmed: true },
+    body: { status: "UNDER_REVIEW", declarationsConfirmed: true, expectedChargePercent },
   });
+}
+
+/** What an admin decided on a submitted trip (POST /trips/:id/review),
+ *  read back from GET /trips/:id. Null while it is still under review. */
+export type BackendTripDecision =
+  | { outcome: "approved"; note: string | null }
+  | { outcome: "needs_changes"; note: string }
+  | { outcome: "rejected"; note: string };
+
+export function backendTripDecision(trip: BackendTrip): BackendTripDecision | null {
+  const note = typeof trip.adminNote === "string" && trip.adminNote.trim() ? trip.adminNote : null;
+  if (trip.status === "UNDER_REVIEW") return null;
+  if (trip.status === "DRAFT") {
+    // Back in draft after a review: sent back for changes. A draft that was
+    // never reviewed has no reviewedAt.
+    return trip.reviewedAt ? { outcome: "needs_changes", note: note ?? "TripConsole has requested changes to this submission." } : null;
+  }
+  if (trip.status === "CANCELLED") return { outcome: "rejected", note: note ?? "TripConsole has rejected this submission." };
+  // VERIFIED and every later stage (paid, coordinator assigned, …).
+  return { outcome: "approved", note };
+}
+
+export async function fetchTrip(
+  tripId: string,
+  authedFetch: <T>(path: string, options?: ApiFetchOptions) => Promise<T>
+): Promise<BackendTrip> {
+  return authedFetch<BackendTrip>(`/trips/${tripId}`);
 }

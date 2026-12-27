@@ -83,8 +83,12 @@ function baseInput(overrides: Partial<HotelScheduleInput> = {}): HotelScheduleIn
   // === 1. computeHotelStayDates — no overnight destinations at all ===
   {
     const result = await computeHotelStayDates(baseInput({ allStops: [stop("wayanad", "Wayanad", { nights: 0 })] }));
-    check("no overnight stops -> status ok", result.status === "ok", result.status);
-    check("no overnight stops -> empty stays", result.stays.length === 0, result.stays);
+    check("day visits only, no measured road leg -> status partial", result.status === "partial", result.status);
+    check(
+      "day visits only -> dated visits with 0 nights",
+      result.stays.length > 0 && result.stays.every((s) => s.nights === 0 && s.checkIn === s.checkOut),
+      result.stays
+    );
   }
 
   // === 2. computeHotelStayDates — real engine date differs from the naive
