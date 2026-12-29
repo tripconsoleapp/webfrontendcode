@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Briefcase,
+  Church,
   GraduationCap,
   Landmark,
+  LayoutTemplate,
   Route,
   School,
   Ticket,
@@ -270,6 +272,8 @@ export function StartYourJourney() {
             href="/plan/explore?mode=theme&theme=pilgrimage&type=pilgrimage"
           />
           <StripPill icon={Ticket} title="Book a single service" href="/book/hotel" />
+          <StripPill icon={LayoutTemplate} title="Use a template" href="/templates" />
+          <StripPill icon={Church} title="Plan a pilgrimage trip" href="/pilgrimage" />
         </div>
       </div>
     </div>
