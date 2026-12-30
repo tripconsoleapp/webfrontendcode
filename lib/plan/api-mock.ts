@@ -13,7 +13,7 @@
 import { useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { getActivity, getStay, getVehicle } from "./data";
-import { deriveItinerary } from "./itinerary";
+import { getEffectiveItinerary } from "./itinerary";
 import { earlyArrivalEstimate, defaultDayMealPlan, mealsCost, stayNightCost, suggestVehiclePlan, vehicleCost } from "./services";
 import type { RequestItem, RequestItemStatus, TripRequest, TripRequestApi } from "./api";
 import type { GroupComposition, TripDraft } from "./types";
@@ -98,7 +98,7 @@ function findOrThrow(requests: TripRequest[], id: string): TripRequest {
  *  mirrors lib/plan/estimate.ts's own line items so the amount a traveller
  *  saw on /plan/estimate is exactly what the request records. */
 function buildItems(draft: TripDraft): RequestItem[] {
-  const itinerary = deriveItinerary(draft);
+  const itinerary = getEffectiveItinerary(draft);
   if (!itinerary) return [];
   const group = draft.group;
   const items: RequestItem[] = [];
@@ -174,6 +174,12 @@ function buildItems(draft: TripDraft): RequestItem[] {
 
 function itemsTotal(items: RequestItem[]): number {
   return items.reduce((sum, item) => sum + item.amount, 0);
+}
+
+/** The advance follows the items until it's paid — after that it stays the
+ *  amount the traveller actually paid. */
+function advanceFor(request: TripRequest, items: RequestItem[]): number {
+  return request.paidAt ? request.advanceAmount : Math.round(itemsTotal(items) * ADVANCE_FRACTION);
 }
 
 /** Redistributes a new total headcount across boys/girls/staff in the same
@@ -291,7 +297,10 @@ export function createMockTripRequestApi(userId: string): TripRequestApi {
       await delay(250);
       const store = readStore();
       let request = findOrThrow(store.requests, requestId);
-      request = { ...request, items: request.items.filter((item) => item.id !== itemId) };
+      const items = request.items.filter((item) => item.id !== itemId);
+      // Cancelling the one declined or pending item can leave everything
+      // else confirmed, so the request may now be ready to pay.
+      request = maybeAdvanceToReadyToPay({ ...request, items, advanceAmount: advanceFor(request, items) });
       store.requests = store.requests.map((r) => (r.id === requestId ? request : r));
       writeStore(store);
       return request;
@@ -316,7 +325,7 @@ export function createMockTripRequestApi(userId: string): TripRequestApi {
         ...request,
         draftSnapshot: newDraft,
         items,
-        advanceAmount: Math.round(itemsTotal(items) * ADVANCE_FRACTION),
+        advanceAmount: advanceFor(request, items),
       };
       store.requests = store.requests.map((r) => (r.id === requestId ? updated : r));
       writeStore(store);

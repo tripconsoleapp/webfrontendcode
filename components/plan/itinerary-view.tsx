@@ -361,7 +361,7 @@ function ItineraryEditor({ draft, setRoughDays, setManualItinerary }: ItineraryE
   const activePlace = activeId ? placeMap.get(activeId) : null;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
       <Link href="/plan/details" className="flex items-center gap-1.5 text-sm text-text-grey hover:text-navy">
         <ArrowLeft size={15} />
         Back to details
@@ -569,7 +569,7 @@ export function ItineraryView() {
 
   if (!isHydrated) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
         <div className="h-5 w-32 animate-pulse rounded bg-navy/10" />
         <div className="mt-4 h-8 w-40 animate-pulse rounded bg-navy/10" />
         <div className="mt-8 flex flex-col gap-3">

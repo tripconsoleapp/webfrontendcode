@@ -197,7 +197,7 @@ export function ExploreView({
   initialTripType = null,
 }: ExploreViewProps) {
   const router = useRouter();
-  const { draft, addPlace, removePlace, setRoughDays, setCart, setTripType } = useTripDraft();
+  const { draft, isHydrated, addPlace, removePlace, setRoughDays, setCart, setTripType } = useTripDraft();
   const [selectedThemes, setSelectedThemes] = useState<Theme[]>(initialTheme ? [initialTheme] : []);
   const [themeSort, setThemeSort] = useState<SortKey>("name");
   const [destQuery, setDestQuery] = useState(initialQuery);
@@ -210,11 +210,13 @@ export function ExploreView({
   const [toastKey, setToastKey] = useState(0);
 
   useEffect(() => {
-    if (initialTripType) setTripType(initialTripType);
+    // Guarded on isHydrated — before that, setTripType points at the
+    // "guest" draft, not the signed-in user's, and the type would be lost
+    // when this page is opened directly or reloaded.
+    if (isHydrated && initialTripType) setTripType(initialTripType);
     // Only ever applies the type carried in on arrival — not a sync with
     // the draft afterwards, same as /plan/page.tsx's own ?type= handling.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTripType]);
+  }, [isHydrated, initialTripType, setTripType]);
 
   useEffect(() => {
     if (toastKey === 0) return;
