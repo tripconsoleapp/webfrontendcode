@@ -8,15 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTripRequestApi } from "@/lib/plan/api-mock";
 import { computeEstimate, formatRupees } from "@/lib/plan/estimate";
-import { deriveItinerary } from "@/lib/plan/itinerary";
+import { plural } from "@/lib/plan/format";
+import { getEffectiveItinerary } from "@/lib/plan/itinerary";
 import { getSafetyChecklistItems } from "@/lib/plan/safety-checklist";
 import { useTripDraft } from "@/lib/plan/trip-draft";
 
 export function RequestView() {
-  const { draft } = useTripDraft();
+  const { draft, isHydrated } = useTripDraft();
   const router = useRouter();
   const api = useTripRequestApi();
-  const itinerary = useMemo(() => deriveItinerary(draft), [draft]);
+  const itinerary = useMemo(() => getEffectiveItinerary(draft), [draft]);
   const checklistItems = useMemo(() => getSafetyChecklistItems(draft.tripType), [draft.tripType]);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -34,6 +35,18 @@ export function RequestView() {
       setError("Couldn't send the request — try again.");
       setSubmitting(false);
     }
+  }
+
+  if (!isHydrated) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <div className="h-7 w-64 animate-pulse rounded bg-navy/10" />
+        <div className="mt-8 flex flex-col gap-3">
+          <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+          <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+        </div>
+      </main>
+    );
   }
 
   if (!itinerary) {
@@ -86,8 +99,8 @@ export function RequestView() {
           <Badge variant="orange" className="normal-case tracking-normal">Estimate</Badge>
         </div>
         <p className="mt-2 text-sm text-navy tabular-nums">
-          {draft.cart.length} places · {itinerary.days.length} {itinerary.days.length === 1 ? "day" : "days"} ·{" "}
-          {draft.group.total} {draft.group.total === 1 ? "traveller" : "travellers"}
+          {plural(draft.cart.length, "place")} · {plural(itinerary.days.length, "day")} ·{" "}
+          {plural(draft.group.total, "traveller")}
         </p>
         {estimate.groupTotal > 0 && (
           <p className="mt-1 text-sm tabular-nums text-text-grey">

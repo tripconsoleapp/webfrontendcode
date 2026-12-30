@@ -1,5 +1,4 @@
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
-import { PlanEntry } from "@/components/dashboard/plan-entry";
 import { ServiceCollection } from "@/components/dashboard/service-collection";
 import { PilgrimageBanner } from "@/components/dashboard/pilgrimage-banner";
 import { YourTrips } from "@/components/dashboard/your-trips";
@@ -24,25 +23,22 @@ export function EmptyDashboard({ name, avatarInitials }: { name: string; avatarI
       {/* 1. Hero — visible in the empty state too, first-time greeting */}
       <DashboardHero name={name} avatarInitials={avatarInitials} roleLabel="Organizer" draftTrip={null} nextTrip={null} />
 
-      {/* 2. Plan a trip — the three KTDC-mandated entry points */}
-      <PlanEntry />
-
-      {/* 3. Book a single service (now includes Bus ticket) */}
+      {/* 2. Book a single service (now includes Bus ticket) */}
       <ScrollReveal>
         <ServiceCollection />
       </ScrollReveal>
 
-      {/* 4. Pilgrimage program */}
+      {/* 3. Pilgrimage program */}
       <ScrollReveal>
         <PilgrimageBanner />
       </ScrollReveal>
 
-      {/* 5. Recommended for You */}
+      {/* 4. Recommended for You */}
       <ScrollReveal>
         <RecommendationRail templates={recommended} />
       </ScrollReveal>
 
-      {/* 6. Your Trips — renders its own "Your trips will appear here"
+      {/* 5. Your Trips — renders its own "Your trips will appear here"
          placeholder since there are no trips yet (it still shows real
          rows if upcoming tickets exist). No filter tabs for a user with
          no trips. */}

@@ -6,7 +6,10 @@
     "region": "south",
     "typicalDays": 1,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "December-January winter holidays", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false }
+    ]
   },
   {
     "id": "kovalam",
@@ -15,7 +18,10 @@
     "region": "south",
     "typicalDays": 2,
     "bestMonths": [11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "Christmas-New Year coastal season", "startMonth": 12, "startDay": 20, "endMonth": 1, "endDay": 5, "verified": false }
+    ]
   },
   {
     "id": "varkala",
@@ -24,7 +30,10 @@
     "region": "south",
     "typicalDays": 2,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "Christmas-New Year coastal season", "startMonth": 12, "startDay": 20, "endMonth": 1, "endDay": 5, "verified": false }
+    ]
   },
   {
     "id": "alappuzha",
@@ -33,7 +42,11 @@
     "region": "central",
     "typicalDays": 2,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "December-January backwater season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false },
+      { "label": "Nehru Trophy Boat Race", "startMonth": 8, "startDay": 1, "endMonth": 8, "endDay": 15, "verified": false }
+    ]
   },
   {
     "id": "kottayam",
@@ -42,7 +55,10 @@
     "region": "central",
     "typicalDays": 1,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "December-January season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false }
+    ]
   },
   {
     "id": "kochi",
@@ -51,7 +67,10 @@
     "region": "central",
     "typicalDays": 2,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "December-January tourist season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false }
+    ]
   },
   {
     "id": "thrissur",
@@ -60,7 +79,11 @@
     "region": "central",
     "typicalDays": 1,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1, 4]
+    "rushMonths": [12, 1, 4],
+    "rushPeriods": [
+      { "label": "December-January season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false },
+      { "label": "Thrissur Pooram festival", "startMonth": 4, "startDay": 20, "endMonth": 5, "endDay": 5, "verified": false }
+    ]
   },
   {
     "id": "munnar",
@@ -69,7 +92,11 @@
     "region": "central",
     "typicalDays": 2,
     "bestMonths": [9, 10, 11, 12, 1, 2, 3, 4, 5],
-    "rushMonths": [12, 1, 4, 5]
+    "rushMonths": [12, 1, 4, 5],
+    "rushPeriods": [
+      { "label": "December-January winter season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false },
+      { "label": "April-May summer holidays", "startMonth": 4, "startDay": 1, "endMonth": 5, "endDay": 31, "verified": false }
+    ]
   },
   {
     "id": "wayanad",
@@ -78,7 +105,11 @@
     "region": "north",
     "typicalDays": 2,
     "bestMonths": [9, 10, 11, 12, 1, 2, 3, 4, 5],
-    "rushMonths": [12, 1, 4, 5]
+    "rushMonths": [12, 1, 4, 5],
+    "rushPeriods": [
+      { "label": "December-January winter season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false },
+      { "label": "April-May summer holidays", "startMonth": 4, "startDay": 1, "endMonth": 5, "endDay": 31, "verified": false }
+    ]
   },
   {
     "id": "bekal",
@@ -87,6 +118,9 @@
     "region": "north",
     "typicalDays": 1,
     "bestMonths": [10, 11, 12, 1, 2, 3],
-    "rushMonths": [12, 1]
+    "rushMonths": [12, 1],
+    "rushPeriods": [
+      { "label": "December-January season", "startMonth": 12, "startDay": 15, "endMonth": 1, "endDay": 10, "verified": false }
+    ]
   }
 ]

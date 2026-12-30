@@ -1,0 +1,15 @@
+destinationId,label,startMonth,startDay,endMonth,endDay,verified
+thiruvananthapuram,December-January winter holidays,12,15,1,10,false
+kovalam,Christmas-New Year coastal season,12,20,1,5,false
+varkala,Christmas-New Year coastal season,12,20,1,5,false
+alappuzha,December-January backwater season,12,15,1,10,false
+alappuzha,Nehru Trophy Boat Race,8,1,8,15,false
+kottayam,December-January season,12,15,1,10,false
+kochi,December-January tourist season,12,15,1,10,false
+thrissur,December-January season,12,15,1,10,false
+thrissur,Thrissur Pooram festival,4,20,5,5,false
+munnar,December-January winter season,12,15,1,10,false
+munnar,April-May summer holidays,4,1,5,31,false
+wayanad,December-January winter season,12,15,1,10,false
+wayanad,April-May summer holidays,4,1,5,31,false
+bekal,December-January season,12,15,1,10,false

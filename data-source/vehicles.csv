@@ -1,0 +1,7 @@
+id,name,seats,ratePerKm,minKmPerDay,driverBattaPerDay,nightHaltCharge,tollPer100Km,largeBusRestricted,partnerId,verified,fieldNote
+tempo-17,17-seater tempo traveller,17,28,250,400,300,50,false,partner-private-vehicle-operator,false,replace with partner rate
+minibus-26,26-seater mini bus,26,35,250,450,350,60,false,partner-private-vehicle-operator,false,replace with partner rate
+bus-35,35-seater bus,35,40,280,500,400,70,false,partner-private-vehicle-operator,false,replace with partner rate
+bus-49-nonac,49-seater bus non-AC,49,45,300,550,450,80,true,partner-private-vehicle-operator,false,"replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route"
+bus-49-ac,49-seater bus AC,49,55,300,600,500,80,true,partner-private-vehicle-operator,false,"replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route"
+ksrtc-bus-45,KSRTC 45-seater chartered bus,45,22,250,350,250,50,true,partner-ksrtc,false,replace with KSRTC's published group-hire tariff

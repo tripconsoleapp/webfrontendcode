@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { computeBudgetLevers, computeEstimate, estimateValidUntil, formatRupees } from "@/lib/plan/estimate";
-import { deriveItinerary } from "@/lib/plan/itinerary";
+import { getEffectiveItinerary } from "@/lib/plan/itinerary";
 import { useTripDraft } from "@/lib/plan/trip-draft";
 import type { BudgetBasis } from "@/lib/plan/types";
 
@@ -22,14 +22,29 @@ function formatLongDate(d: Date): string {
 }
 
 export function EstimateView() {
-  const { draft, setBudget, setEstimateGeneratedAt } = useTripDraft();
-  const itinerary = useMemo(() => deriveItinerary(draft), [draft]);
+  const { draft, isHydrated, setBudget, setEstimateGeneratedAt } = useTripDraft();
+  const itinerary = useMemo(() => getEffectiveItinerary(draft), [draft]);
 
   useEffect(() => {
-    if (!draft.estimateGeneratedAt) {
+    // Guarded on isHydrated — before that, draft/setEstimateGeneratedAt
+    // point at the SSR-safe "guest" store, not the real user's (see
+    // lib/plan/trip-draft.tsx), so writing here would stamp the wrong draft.
+    if (isHydrated && !draft.estimateGeneratedAt) {
       setEstimateGeneratedAt(new Date().toISOString());
     }
-  }, [draft.estimateGeneratedAt, setEstimateGeneratedAt]);
+  }, [isHydrated, draft.estimateGeneratedAt, setEstimateGeneratedAt]);
+
+  if (!isHydrated) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        <div className="h-7 w-40 animate-pulse rounded bg-navy/10" />
+        <div className="mt-8 flex flex-col gap-3">
+          <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+          <div className="h-24 animate-pulse rounded-xl bg-navy/5" />
+        </div>
+      </main>
+    );
+  }
 
   if (!itinerary) {
     return (
@@ -53,7 +68,7 @@ export function EstimateView() {
   const generatedAt = draft.estimateGeneratedAt ?? new Date().toISOString();
   const validUntil = estimateValidUntil(generatedAt);
 
-  const lineGroups: { label: string; lines: { label: string; detail?: string; amount: number }[]; total: number }[] = [
+  const lineGroups: { label: string; lines: { label: string; detail?: string; checkInOut?: string; amount: number }[]; total: number }[] = [
     { label: "Stay", lines: estimate.stayLines, total: estimate.stayTotal },
     { label: "Vehicle", lines: estimate.vehicleLines, total: estimate.vehicleTotal },
     {
@@ -91,12 +106,20 @@ export function EstimateView() {
             ) : (
               <div className="mt-2 flex flex-col gap-1">
                 {group.lines.map((line, i) => (
-                  <div key={`${line.label}-${i}`} className="flex items-baseline justify-between gap-4">
-                    <span className="text-sm text-navy">
-                      {line.label}
-                      {line.detail && <span className="text-text-grey"> · {line.detail}</span>}
-                    </span>
-                    <span className="shrink-0 text-sm tabular-nums text-text-grey">{formatRupees(line.amount)}</span>
+                  <div key={`${line.label}-${i}`} className="flex flex-col gap-0.5">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="text-sm text-navy">
+                        {line.label}
+                        {line.detail && <span className="text-text-grey"> · {line.detail}</span>}
+                      </span>
+                      <span className="shrink-0 text-sm tabular-nums text-text-grey">{formatRupees(line.amount)}</span>
+                    </div>
+                    {line.checkInOut && (
+                      <p className="flex items-center gap-1.5 text-xs text-text-grey">
+                        <Clock size={11} className="shrink-0" />
+                        {line.checkInOut}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

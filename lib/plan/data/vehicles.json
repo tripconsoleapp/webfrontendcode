@@ -10,7 +10,8 @@
     "tollPer100Km": 50,
     "largeBusRestricted": false,
     "verified": false,
-    "fieldNote": "replace with partner rate"
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-private-vehicle-operator"
   },
   {
     "id": "minibus-26",
@@ -23,7 +24,8 @@
     "tollPer100Km": 60,
     "largeBusRestricted": false,
     "verified": false,
-    "fieldNote": "replace with partner rate"
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-private-vehicle-operator"
   },
   {
     "id": "bus-35",
@@ -36,7 +38,8 @@
     "tollPer100Km": 70,
     "largeBusRestricted": false,
     "verified": false,
-    "fieldNote": "replace with partner rate"
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-private-vehicle-operator"
   },
   {
     "id": "bus-49-nonac",
@@ -49,7 +52,8 @@
     "tollPer100Km": 80,
     "largeBusRestricted": true,
     "verified": false,
-    "fieldNote": "replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route"
+    "fieldNote": "replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route",
+    "partnerId": "partner-private-vehicle-operator"
   },
   {
     "id": "bus-49-ac",
@@ -62,6 +66,21 @@
     "tollPer100Km": 80,
     "largeBusRestricted": true,
     "verified": false,
-    "fieldNote": "replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route"
+    "fieldNote": "replace with partner rate; largeBusRestricted guessed from typical ghat-road limits, not yet verified per route",
+    "partnerId": "partner-private-vehicle-operator"
+  },
+  {
+    "id": "ksrtc-bus-45",
+    "name": "KSRTC 45-seater chartered bus",
+    "seats": 45,
+    "ratePerKm": 22,
+    "minKmPerDay": 250,
+    "driverBattaPerDay": 350,
+    "nightHaltCharge": 250,
+    "tollPer100Km": 50,
+    "largeBusRestricted": true,
+    "partnerId": "partner-ksrtc",
+    "verified": false,
+    "fieldNote": "replace with KSRTC's published group-hire tariff"
   }
 ]

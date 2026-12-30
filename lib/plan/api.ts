@@ -51,7 +51,7 @@ export interface TripRequest {
   draftSnapshot: TripDraft;
   status: RequestStatus;
   items: RequestItem[];
-  /** 30% of the estimate total at submission time, rounded. */
+  /** 30% of the current items' total, rounded. Fixed once it has been paid. */
   advanceAmount: number;
   /** Set once status reaches "ready_to_pay" — 12 hours from that moment. */
   advanceDueAt: string | null;

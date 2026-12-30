@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useTripRequestApi } from "@/lib/plan/api-mock";
 import type { RequestStatus, TripRequest } from "@/lib/plan/api";
 import { formatRupees } from "@/lib/plan/estimate";
+import { plural } from "@/lib/plan/format";
 
 const STATUS_LABEL: Record<RequestStatus, string> = {
   submitted: "Submitted",
@@ -62,8 +63,8 @@ export function RequestsListView() {
               >
                 <div>
                   <p className="text-sm font-medium text-navy">
-                    {request.draftSnapshot.group.total} {request.draftSnapshot.group.total === 1 ? "traveller" : "travellers"} ·{" "}
-                    {request.draftSnapshot.cart.length} places
+                    {plural(request.draftSnapshot.group.total, "traveller")} ·{" "}
+                    {plural(request.draftSnapshot.cart.length, "place")}
                   </p>
                   <p className="mt-0.5 text-xs text-text-grey tabular-nums">
                     Sent {new Date(request.createdAt).toLocaleDateString("en-IN")} · {formatRupees(total)}

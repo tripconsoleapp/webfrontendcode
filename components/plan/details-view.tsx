@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { CounterInput } from "@/components/ui/counter-input";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { getRushAdvisories, type RushAdvisory } from "@/lib/plan/rush";
 import { useTripDraft } from "@/lib/plan/trip-draft";
+import type { Place } from "@/lib/plan/types";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -21,12 +24,15 @@ function tripLengthDays(startDate: string | null, endDate: string | null): numbe
 export function DetailsView() {
   const {
     draft,
+    isHydrated,
     setStartDate,
     setEndDate,
     setGroup,
     setStartLocation,
     setReturnToStart,
     setRoughDays,
+    addPlace,
+    removePlace,
   } = useTripDraft();
   const [dateError, setDateError] = useState<string | null>(null);
 
@@ -34,6 +40,13 @@ export function DetailsView() {
     () => tripLengthDays(draft.startDate, draft.endDate),
     [draft.startDate, draft.endDate]
   );
+
+  const rushAdvisories = useMemo(() => getRushAdvisories(draft), [draft]);
+
+  function swapInstead(advisory: RushAdvisory, alternative: Place) {
+    for (const placeId of advisory.cartPlaceIds) removePlace(placeId);
+    addPlace(alternative.id);
+  }
 
   function handleStartDate(value: string) {
     setStartDate(value || null);
@@ -58,6 +71,23 @@ export function DetailsView() {
   }
 
   const showFemaleStaffNote = draft.tripType === "school" || draft.tripType === "college";
+
+  const hasGroup = draft.group.total > 0;
+  const hasDates = Boolean(draft.startDate && draft.endDate);
+  const hasStartLocation = draft.startLocation.trim().length > 0;
+  const canContinue = hasGroup && hasDates && hasStartLocation && !dateError;
+
+  if (!isHydrated) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <div className="h-7 w-40 animate-pulse rounded bg-navy/10" />
+        <div className="mt-6 flex flex-col gap-3">
+          <div className="h-12 animate-pulse rounded-xl bg-navy/5" />
+          <div className="h-32 animate-pulse rounded-xl bg-navy/5" />
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
@@ -88,6 +118,40 @@ export function DetailsView() {
         <p className="mt-2 text-sm text-text-grey tabular-nums">
           That&apos;s {lengthDays} {lengthDays === 1 ? "day" : "days"}.
         </p>
+      )}
+
+      {rushAdvisories.length > 0 && (
+        <div className="mt-6 flex flex-col gap-4">
+          {rushAdvisories.map((advisory) => (
+            <div key={advisory.destinationId} className="border border-orange/30 bg-orange/5 px-5 py-4">
+              <p className="text-sm font-medium text-navy">
+                Dates overlap a busy period for {advisory.destinationName}.
+              </p>
+              <p className="mt-1 text-xs text-text-grey">
+                {advisory.matchedPeriods.map((p) => p.label).join(", ")} — unverified, confirm closer to the date.
+              </p>
+
+              {advisory.alternatives.length > 0 && (
+                <div className="mt-3 flex flex-col gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-text-grey">
+                    Alternatives with the same themes
+                  </p>
+                  {advisory.alternatives.map((alt) => (
+                    <div
+                      key={alt.id}
+                      className="flex items-center justify-between gap-3 border-t border-navy/10 pt-2 first:border-t-0 first:pt-0"
+                    >
+                      <span className="text-sm text-navy">{alt.name}</span>
+                      <Button variant="outline" size="sm" onClick={() => swapInstead(advisory, alt)}>
+                        Add instead
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       )}
 
       <div className="mt-8">
@@ -132,9 +196,23 @@ export function DetailsView() {
         <Switch checked={draft.returnToStart} onCheckedChange={setReturnToStart} label="Return to starting place" />
       </div>
 
+      {!canContinue && (
+        <p className="mt-6 text-sm text-orange">
+          {!hasGroup && "Add at least one traveller before continuing. "}
+          {!hasDates && "Set a start and end date before continuing. "}
+          {!hasStartLocation && "Add a start location before continuing."}
+        </p>
+      )}
+
       <Link
-        href="/plan/itinerary"
-        className="mt-8 flex w-full items-center justify-center rounded-full bg-navy px-6 py-3 text-base font-medium text-white hover:bg-navy/90"
+        href={canContinue ? "/plan/itinerary" : "#"}
+        aria-disabled={!canContinue}
+        onClick={(e) => { if (!canContinue) e.preventDefault(); }}
+        className={
+          canContinue
+            ? "mt-8 flex w-full items-center justify-center rounded-full bg-navy px-6 py-3 text-base font-medium text-white hover:bg-navy/90"
+            : "mt-8 flex w-full cursor-not-allowed items-center justify-center rounded-full bg-navy/20 px-6 py-3 text-base font-medium text-navy/50"
+        }
       >
         Continue to itinerary
       </Link>

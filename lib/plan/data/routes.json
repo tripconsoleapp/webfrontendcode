@@ -1,0 +1,122 @@
+[
+  {
+    "id": "route-cultural-central-kerala",
+    "title": "Cultural Central Kerala",
+    "titleMl": "സാംസ്കാരിക മധ്യ കേരളം",
+    "themes": ["cultural", "heritage"],
+    "tripTypes": ["school", "college", "family", "corporate"],
+    "days": 3,
+    "placeIds": ["kochi-fort-kochi", "kochi-mattancherry-palace", "kochi-jew-town", "thrissur-vadakkunnathan-temple", "thrissur-guruvayur-temple"],
+    "notes": "A relaxed loop through Fort Kochi's old town and Thrissur's two big temples — easy driving distance, good for a first group trip."
+  },
+  {
+    "id": "route-munnar-hills",
+    "title": "Munnar Hills Escape",
+    "titleMl": "മൂന്നാർ മല യാത്ര",
+    "themes": ["hill", "nature", "adventure"],
+    "tripTypes": ["school", "college", "corporate", "family"],
+    "days": 3,
+    "placeIds": ["munnar-eravikulam", "munnar-tea-museum", "munnar-mattupetty-dam"],
+    "notes": "Tea gardens, a wildlife sanctuary and a dam viewpoint — Munnar's three core stops at a comfortable pace."
+  },
+  {
+    "id": "route-pilgrimage-temples",
+    "title": "Pilgrimage Circuit — Temples of Kerala",
+    "titleMl": "കേരള ക്ഷേത്ര തീർത്ഥാടന സർക്യൂട്ട്",
+    "themes": ["pilgrimage", "heritage"],
+    "tripTypes": ["pilgrimage", "family"],
+    "days": 2,
+    "placeIds": ["tvm-padmanabhaswamy", "varkala-janardanaswamy-temple", "thrissur-guruvayur-temple"],
+    "notes": "Three major temples across the state in a short circuit. Dress-code and darshan-timing notes apply at each — check the place notes before travelling."
+  },
+  {
+    "id": "route-backwaters-beach",
+    "title": "Backwaters and Beach",
+    "titleMl": "കായലും കടൽത്തീരവും",
+    "themes": ["nature", "beach", "cultural"],
+    "tripTypes": ["family", "corporate", "college"],
+    "days": 4,
+    "placeIds": ["alappuzha-backwaters", "alappuzha-beach", "kottayam-kumarakom-sanctuary", "kottayam-vembanad-viewpoint", "kovalam-lighthouse-beach", "kovalam-vizhinjam-aquarium"],
+    "notes": "Alappuzha's backwaters, Kumarakom's bird sanctuary, then down the coast to Kovalam's beaches."
+  },
+  {
+    "id": "route-wayanad-wildlife",
+    "title": "Wayanad Wildlife & Adventure",
+    "titleMl": "വയനാട് വന്യജീവി സാഹസികത",
+    "themes": ["adventure", "nature", "hill"],
+    "tripTypes": ["school", "college", "family"],
+    "days": 3,
+    "placeIds": ["wayanad-chembra-peak", "wayanad-edakkal-caves", "wayanad-banasura-dam"],
+    "notes": "A trek, prehistoric cave carvings and a dam viewpoint. Chembra Peak access can be seasonal — confirm before locking dates."
+  },
+  {
+    "id": "route-north-kerala-forts",
+    "title": "North Kerala Coastal Forts",
+    "titleMl": "വടക്കൻ കേരള തീരദുർഗങ്ങൾ",
+    "themes": ["heritage", "beach"],
+    "tripTypes": ["family", "college"],
+    "days": 2,
+    "placeIds": ["bekal-fort", "bekal-kappil-beach"],
+    "notes": "A quieter, less-visited stretch of coast — a fort and a beach, easy to pair with a longer north Kerala trip."
+  },
+  {
+    "id": "route-tvm-heritage-day-trip",
+    "title": "Thiruvananthapuram Heritage Day Trip",
+    "titleMl": "തിരുവനന്തപുരം പൈതൃക ദിന യാത്ര",
+    "themes": ["heritage", "cultural", "educational"],
+    "tripTypes": ["school", "college"],
+    "days": 1,
+    "placeIds": ["tvm-padmanabhaswamy", "tvm-napier-museum"],
+    "notes": "A single-day option for a group that can't commit to an overnight trip — a temple and a museum, both inside the city."
+  },
+  {
+    "id": "route-varkala-cliff-temple",
+    "title": "Varkala Cliff & Temple",
+    "titleMl": "വർക്കല മുനമ്പും ക്ഷേത്രവും",
+    "themes": ["beach", "pilgrimage", "nature"],
+    "tripTypes": ["family", "college"],
+    "days": 2,
+    "placeIds": ["varkala-cliff-beach", "varkala-janardanaswamy-temple"],
+    "notes": "The cliff and the temple sit a short walk apart — a compact, low-logistics 2-day trip."
+  },
+  {
+    "id": "route-kochi-munnar-highland",
+    "title": "Kochi to Munnar Highland Trail",
+    "titleMl": "കൊച്ചി മുതൽ മൂന്നാർ വരെ മലയോര യാത്ര",
+    "themes": ["heritage", "hill", "nature", "cultural"],
+    "tripTypes": ["corporate", "family", "college"],
+    "days": 4,
+    "placeIds": ["kochi-fort-kochi", "kochi-mattancherry-palace", "kochi-jew-town", "munnar-eravikulam", "munnar-tea-museum", "munnar-mattupetty-dam"],
+    "notes": "City heritage first, then up into the hills — a classic two-destination trip with a long drive day in between."
+  },
+  {
+    "id": "route-alappuzha-backwater-retreat",
+    "title": "Alappuzha Backwater Retreat",
+    "titleMl": "ആലപ്പുഴ കായൽ വിശ്രമം",
+    "themes": ["nature", "cultural"],
+    "tripTypes": ["family", "corporate"],
+    "days": 2,
+    "placeIds": ["alappuzha-backwaters", "alappuzha-beach", "kottayam-kumarakom-sanctuary"],
+    "notes": "A shorter, slower-paced version of the full backwaters-and-beach route — good for a weekend trip."
+  },
+  {
+    "id": "route-grand-temple-heritage",
+    "title": "Grand Temple & Heritage Trail",
+    "titleMl": "മഹത്തായ ക്ഷേത്ര പൈതൃക യാത്ര",
+    "themes": ["pilgrimage", "heritage"],
+    "tripTypes": ["pilgrimage"],
+    "days": 4,
+    "placeIds": ["tvm-padmanabhaswamy", "tvm-napier-museum", "varkala-janardanaswamy-temple", "thrissur-vadakkunnathan-temple", "thrissur-guruvayur-temple"],
+    "notes": "A longer pilgrimage trip covering five stops across the state — plan the drive days generously, these destinations are spread out."
+  },
+  {
+    "id": "route-munnar-wayanad-hills",
+    "title": "Hills and Wildlife — Munnar to Wayanad",
+    "titleMl": "മല-വന്യജീവി യാത്ര: മൂന്നാർ മുതൽ വയനാട്",
+    "themes": ["hill", "nature", "adventure"],
+    "tripTypes": ["college", "corporate", "family"],
+    "days": 5,
+    "placeIds": ["munnar-eravikulam", "munnar-tea-museum", "munnar-mattupetty-dam", "wayanad-chembra-peak", "wayanad-edakkal-caves", "wayanad-banasura-dam"],
+    "notes": "Kerala's two big hill-station trips, back to back. Long route — the drive between Munnar and Wayanad is the better part of a day."
+  }
+]

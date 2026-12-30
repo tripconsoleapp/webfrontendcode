@@ -5,6 +5,7 @@
  */
 
 import { getStay, getVehicle, ACTIVITIES } from "./data";
+import { checkInOutLabel } from "./format";
 import type { DerivedItinerary } from "./itinerary";
 import {
   dayMealCost,
@@ -31,6 +32,8 @@ export function formatRupees(amount: number): string {
 export interface EstimateLineItem {
   label: string;
   detail?: string;
+  /** "Check-in Sat 10 Jan after 2:00 PM, check-out Sun 11 Jan by 11:00 AM." — set on stay lines only. */
+  checkInOut?: string;
   amount: number;
 }
 
@@ -59,9 +62,12 @@ export function computeEstimate(draft: TripDraft, itinerary: DerivedItinerary): 
     const stay = getStay(night.stayId);
     if (!stay) continue;
     const nightCost = stayNightCost(stay, night.roomPlan, draft.group);
+    const checkInDate = itinerary.days[night.nightIndex]?.date ?? null;
+    const checkOutDate = itinerary.days[night.nightIndex + 1]?.date ?? null;
     stayLines.push({
       label: `Night ${night.nightIndex + 1} — ${stay.name}`,
       detail: `${night.roomPlan.sharing} sharing`,
+      checkInOut: checkInOutLabel(checkInDate, stay.checkInTime, checkOutDate, stay.checkOutTime),
       amount: nightCost,
     });
     if (night.earlyArrival) {

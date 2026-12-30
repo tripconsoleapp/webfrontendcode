@@ -13,7 +13,7 @@
 import { useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { getActivity, getStay, getVehicle } from "./data";
-import { deriveItinerary } from "./itinerary";
+import { getEffectiveItinerary } from "./itinerary";
 import { earlyArrivalEstimate, defaultDayMealPlan, mealsCost, stayNightCost, suggestVehiclePlan, vehicleCost } from "./services";
 import type { RequestItem, RequestItemStatus, TripRequest, TripRequestApi } from "./api";
 import type { GroupComposition, TripDraft } from "./types";
@@ -22,6 +22,12 @@ const STORAGE_KEY = "tripconsole:plan-requests";
 const ADVANCE_FRACTION = 0.3;
 const ADVANCE_WINDOW_HOURS = 12;
 const PAYMENT_PROCESSING_MS = 1200;
+
+/** Meals aren't booked against a named restaurant yet — lib/plan/data/meals.json
+ *  is a flat rate card, not a restaurant catalog — so every meal line item
+ *  is pooled under this one partner until individual restaurants are
+ *  onboarded. See lib/plan/data/partners.json and lib/plan/revenue.ts. */
+const MEALS_POOL_PARTNER_ID = "partner-restaurant-partners";
 
 function genId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -92,7 +98,7 @@ function findOrThrow(requests: TripRequest[], id: string): TripRequest {
  *  mirrors lib/plan/estimate.ts's own line items so the amount a traveller
  *  saw on /plan/estimate is exactly what the request records. */
 function buildItems(draft: TripDraft): RequestItem[] {
-  const itinerary = deriveItinerary(draft);
+  const itinerary = getEffectiveItinerary(draft);
   if (!itinerary) return [];
   const group = draft.group;
   const items: RequestItem[] = [];
@@ -128,7 +134,7 @@ function buildItems(draft: TripDraft): RequestItem[] {
       id: genId("item"),
       kind: "vehicle",
       label: sel.count > 1 ? `${sel.count}× ${vehicle.name}` : vehicle.name,
-      partnerId: null,
+      partnerId: vehicle.partnerId,
       amount: vehicleCost(vehicle, itinerary.totalKm, tripDays, haltNights) * sel.count,
       status: "pending",
       note: "",
@@ -142,7 +148,7 @@ function buildItems(draft: TripDraft): RequestItem[] {
       id: genId("item"),
       kind: "meals",
       label: "Meals, all selected days",
-      partnerId: null,
+      partnerId: MEALS_POOL_PARTNER_ID,
       amount: totalMealsCost,
       status: "pending",
       note: "",
@@ -156,7 +162,7 @@ function buildItems(draft: TripDraft): RequestItem[] {
       id: genId("item"),
       kind: "activity",
       label: activity.name,
-      partnerId: null,
+      partnerId: activity.partnerId,
       amount: activity.perHeadPrice * group.total,
       status: "pending",
       note: "",
@@ -168,6 +174,12 @@ function buildItems(draft: TripDraft): RequestItem[] {
 
 function itemsTotal(items: RequestItem[]): number {
   return items.reduce((sum, item) => sum + item.amount, 0);
+}
+
+/** The advance follows the items until it's paid — after that it stays the
+ *  amount the traveller actually paid. */
+function advanceFor(request: TripRequest, items: RequestItem[]): number {
+  return request.paidAt ? request.advanceAmount : Math.round(itemsTotal(items) * ADVANCE_FRACTION);
 }
 
 /** Redistributes a new total headcount across boys/girls/staff in the same
@@ -285,7 +297,10 @@ export function createMockTripRequestApi(userId: string): TripRequestApi {
       await delay(250);
       const store = readStore();
       let request = findOrThrow(store.requests, requestId);
-      request = { ...request, items: request.items.filter((item) => item.id !== itemId) };
+      const items = request.items.filter((item) => item.id !== itemId);
+      // Cancelling the one declined or pending item can leave everything
+      // else confirmed, so the request may now be ready to pay.
+      request = maybeAdvanceToReadyToPay({ ...request, items, advanceAmount: advanceFor(request, items) });
       store.requests = store.requests.map((r) => (r.id === requestId ? request : r));
       writeStore(store);
       return request;
@@ -310,7 +325,7 @@ export function createMockTripRequestApi(userId: string): TripRequestApi {
         ...request,
         draftSnapshot: newDraft,
         items,
-        advanceAmount: Math.round(itemsTotal(items) * ADVANCE_FRACTION),
+        advanceAmount: advanceFor(request, items),
       };
       store.requests = store.requests.map((r) => (r.id === requestId ? updated : r));
       writeStore(store);

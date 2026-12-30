@@ -1,0 +1,10 @@
+id,name,type,commissionRate,profitShareRate,revenueShareNote,gstNote,verified
+partner-ktdc,KTDC (Kerala Tourism Development Corporation),ktdc,12,,Placeholder rate — KTDC's real group-booking commission schedule needs confirming with their sales team.,confirm with CA,false
+partner-private-stay-budget,Private budget lodges (pooled),private_stay,15,,Placeholder — budget lodges aren't individually contracted yet; one pooled rate until each signs its own terms.,confirm with CA,false
+partner-private-stay-hotel,Private hotels (pooled),private_stay,15,,Placeholder — pooled across independent hotels until each is individually onboarded.,confirm with CA,false
+partner-private-stay-homestay,Homestays (pooled),private_stay,18,,"Placeholder — homestays typically run smaller margins, so a higher pooled rate is assumed pending real contracts.",confirm with CA,false
+partner-private-stay-resort,Resorts (pooled),private_stay,15,,Placeholder — pooled across independent resorts until each is individually onboarded.,confirm with CA,false
+partner-ksrtc,KSRTC (bus hire),ksrtc,0,8,"KSRTC bus hire runs under a profit-share arrangement, not a commission — KSRTC is a government corporation and doesn't pay a cut of its own fare. Placeholder percent of Trip.Console's margin on trips booked under the KSRTC label.",confirm with CA,false
+partner-private-vehicle-operator,Private vehicle operators (pooled),private_operator,10,,"Placeholder — tempo traveller, mini bus and private bus operators pooled under one rate until each is individually contracted.",confirm with CA,false
+partner-activity-operators,Activity operators (pooled),private_operator,15,,"Placeholder — houseboats, trekking guides and similar activity operators pooled under one rate until each is individually contracted.",confirm with CA,false
+partner-restaurant-partners,Restaurant partners (pooled),restaurant,10,,"Placeholder — meals aren't booked against a named restaurant yet (lib/plan/data/meals.json is a flat rate card, not a restaurant catalog), so every meal line item is pooled under one partner until individual restaurants are onboarded.",confirm with CA,false

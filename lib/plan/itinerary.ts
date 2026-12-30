@@ -23,7 +23,9 @@ import {
   orderPlacesNearestNeighbor,
   type OrderedLeg,
 } from "./route";
-import type { Place, TripDraft } from "./types";
+import type { ManualItinerary, NightType, Place, TripDraft } from "./types";
+
+export type { NightType } from "./types";
 
 /** Hours of touring (visiting + driving) assumed to fit in one day — mirrors
  *  lib/plan/route.ts's own HOURS_PER_DAY constant (not exported there, so
@@ -36,8 +38,6 @@ const HOURS_PER_DAY = 9;
  *  halt) rather than "stay" (hotel room). A heuristic threshold, not a
  *  verified operational rule. */
 const OVERNIGHT_LEG_HOURS = 8;
-
-export type NightType = "stay" | "overnight" | "home";
 
 export interface ItineraryDay {
   dayIndex: number;
@@ -63,7 +63,7 @@ export interface DerivedItinerary {
   warnings: string[];
 }
 
-function addDaysIso(iso: string, days: number): string {
+export function addDaysIso(iso: string, days: number): string {
   // Stays in local time throughout — toISOString() would convert to UTC
   // and silently shift the date by a day in timezones ahead of UTC
   // (e.g. IST), since local midnight is the previous day in UTC.
@@ -163,4 +163,158 @@ export function deriveItinerary(draft: TripDraft): DerivedItinerary | null {
   const totalKm = legs.reduce((sum, leg) => sum + leg.distanceKm, 0);
 
   return { days, nights, legs, totalKm, warnings };
+}
+
+// ============================================================
+// Editable itinerary (/plan/itinerary) — reconciles the user's manual
+// day/order/night-type choices (draft.manualItinerary) against whatever
+// changed underneath them (cart edits, a different day count from
+// /plan/details), then hands back the exact same DerivedItinerary shape
+// deriveItinerary() above produces, so services.ts, estimate.ts, and the
+// printable/request/share views can all read it without caring whether
+// it came from the auto heuristic or a manual edit.
+// ============================================================
+
+/** The day count the itinerary should have right now. draft.roughDays is
+ *  already the single source of truth for "how many days" — details-view.tsx
+ *  keeps it in sync with the date range whenever dates change, and it's also
+ *  what the cart page's chips and the chat planner set directly. Falling
+ *  back to the existing manual day count (not the cart heuristic) means an
+ *  explicit Add day/Remove day in the editor isn't immediately undone by
+ *  reconciliation on the next render. */
+function desiredDayCount(draft: TripDraft, existingDayCount: number): number {
+  if (draft.roughDays !== null) return Math.max(1, draft.roughDays);
+  return Math.max(1, existingDayCount);
+}
+
+/**
+ * Reconciles draft.manualItinerary against the current cart and desired
+ * day count — pure, side-effect-free. Call sites that want to persist the
+ * result (the itinerary editor) pass it straight to setManualItinerary();
+ * read-only call sites (getEffectiveItinerary below) just use it in place.
+ *
+ * Rules: places no longer in the cart are dropped; places newly in the
+ * cart land in "unscheduled"; the day count only ever changes at the END
+ * (new empty days appended, or a removed day's places moved to
+ * "unscheduled") — manual order and earlier days are never disturbed.
+ */
+export function getManualItinerary(draft: TripDraft): ManualItinerary {
+  const cartSet = new Set(draft.cart);
+  const base = draft.manualItinerary ?? seedManualItinerary(draft);
+
+  const seen = new Set<string>();
+  let days = base.days.map((day) => ({
+    placeIds: day.placeIds.filter((id) => {
+      if (!cartSet.has(id)) return false;
+      seen.add(id);
+      return true;
+    }),
+  }));
+  let unscheduled = base.unscheduled.filter((id) => {
+    if (!cartSet.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const newlyAdded = draft.cart.filter((id) => !seen.has(id));
+  unscheduled = [...unscheduled, ...newlyAdded];
+
+  const desired = desiredDayCount(draft, days.length);
+  if (days.length < desired) {
+    days = [...days, ...Array.from({ length: desired - days.length }, () => ({ placeIds: [] }))];
+  } else if (days.length > desired) {
+    const removedDays = days.slice(desired);
+    days = days.slice(0, desired);
+    unscheduled = [...unscheduled, ...removedDays.flatMap((d) => d.placeIds)];
+  }
+
+  const nightCount = Math.max(0, days.length - 1);
+  const nightTypeOverrides = Array.from(
+    { length: nightCount },
+    (_, i) => base.nightTypeOverrides[i] ?? null
+  );
+
+  return { days, unscheduled, nightTypeOverrides };
+}
+
+/** First-use seed: start from the auto heuristic's grouping so the editor
+ *  doesn't open on a blank slate, with nothing yet in "unscheduled". */
+function seedManualItinerary(draft: TripDraft): ManualItinerary {
+  const auto = deriveItinerary(draft);
+  if (!auto) return { days: [], unscheduled: [], nightTypeOverrides: [] };
+  return {
+    days: auto.days.map((day) => ({ placeIds: day.places.map((p) => p.id) })),
+    unscheduled: [],
+    nightTypeOverrides: auto.nights.map(() => null),
+  };
+}
+
+/**
+ * The itinerary every non-editor /plan page should read: the user's
+ * manual day/order/night-type choices, reconciled against the current
+ * cart and day count. Same shape as deriveItinerary() — never both.
+ */
+export function getEffectiveItinerary(draft: TripDraft): DerivedItinerary | null {
+  if (draft.cart.length === 0) return null;
+
+  const manual = getManualItinerary(draft);
+  const placeMap = new Map(getPlaces(draft.cart).map((p) => [p.id, p]));
+
+  const days: ItineraryDay[] = manual.days.map((day, dayIndex) => ({
+    dayIndex,
+    date: draft.startDate ? addDaysIso(draft.startDate, dayIndex) : null,
+    places: day.placeIds.map((id) => placeMap.get(id)).filter((p): p is Place => Boolean(p)),
+  }));
+
+  // Flattened in day order (Unscheduled excluded) so legsFor() gives the
+  // real drive time between consecutive stops, including across days.
+  const flattened = days.flatMap((d) => d.places);
+  const legs = legsFor(flattened);
+  const dayStartIndex: number[] = [];
+  let running = 0;
+  for (const day of days) {
+    dayStartIndex.push(running);
+    running += day.places.length;
+  }
+
+  const nights: ItineraryNight[] = [];
+  for (let i = 0; i < days.length - 1; i++) {
+    const day = days[i];
+    const override = manual.nightTypeOverrides[i];
+
+    if (day.places.length === 0) {
+      nights.push({ nightIndex: i, type: override ?? "home", areaDestinationId: null });
+      continue;
+    }
+
+    const lastPlace = day.places[day.places.length - 1];
+    const lastGlobalIndex = dayStartIndex[i] + day.places.length - 1;
+    const connectingLeg = legs[lastGlobalIndex];
+    const autoType: NightType = connectingLeg && connectingLeg.driveHours >= OVERNIGHT_LEG_HOURS ? "overnight" : "stay";
+
+    nights.push({ nightIndex: i, type: override ?? autoType, areaDestinationId: lastPlace.destinationId });
+  }
+
+  const totalKm = legs.reduce((sum, leg) => sum + leg.distanceKm, 0);
+  const warnings: string[] = [];
+  if (manual.unscheduled.length > 0) {
+    warnings.push(`${manual.unscheduled.length} ${manual.unscheduled.length === 1 ? "place isn't" : "places aren't"} scheduled to a day yet.`);
+  }
+  if (days.some((d) => d.places.length === 0)) {
+    warnings.push("Some days are still empty.");
+  }
+
+  return { days, nights, legs, totalKm, warnings };
+}
+
+/** Day headers in the editor show visit + drive hours against the daily
+ *  driving cap (lib/plan/route.ts's dailyDrivingCapHours). Drive hours only
+ *  count legs BETWEEN this day's own places, not the leg leaving to the
+ *  next day — that cost belongs to the night, not the day. */
+export function dayLoadHours(day: ItineraryDay, legs: OrderedLeg[], dayStartIndex: number): { visitHours: number; driveHours: number } {
+  const visitHours = day.places.reduce((sum, p) => sum + p.visitHours, 0);
+  let driveHours = 0;
+  for (let i = 0; i < day.places.length - 1; i++) {
+    driveHours += legs[dayStartIndex + i]?.driveHours ?? 0;
+  }
+  return { visitHours, driveHours };
 }

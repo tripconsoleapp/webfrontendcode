@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { LoginForm } from "@/components/auth/login-form";
 
@@ -8,7 +9,9 @@ export default function LoginPage() {
       imageAlt="Misty green tea plantation hills in Kerala"
       location="Munnar, Kerala"
     >
-      <LoginForm />
+      <Suspense fallback={null}>
+        <LoginForm />
+      </Suspense>
     </AuthSplitLayout>
   );
 }

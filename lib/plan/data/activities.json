@@ -1,12 +1,102 @@
 [
-  { "id": "act-alappuzha-houseboat", "name": "Houseboat day cruise", "destinationId": "alappuzha", "perHeadPrice": 900, "durationHours": 3, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-kottayam-canoe", "name": "Kumarakom village & canoe tour", "destinationId": "kottayam", "perHeadPrice": 600, "durationHours": 2, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-varkala-ayurveda", "name": "Ayurveda wellness session", "destinationId": "varkala", "perHeadPrice": 1200, "durationHours": 1.5, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-kochi-kathakali", "name": "Kathakali cultural show", "destinationId": "kochi", "perHeadPrice": 400, "durationHours": 1.5, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-kochi-heritage-walk", "name": "Fort Kochi heritage walk", "destinationId": "kochi", "perHeadPrice": 350, "durationHours": 2, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-munnar-tea-walk", "name": "Tea plantation guided walk", "destinationId": "munnar", "perHeadPrice": 300, "durationHours": 1.5, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-munnar-boating", "name": "Mattupetty boating", "destinationId": "munnar", "perHeadPrice": 250, "durationHours": 1, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-wayanad-trek", "name": "Chembra Peak guided trek", "destinationId": "wayanad", "perHeadPrice": 750, "durationHours": 4, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-wayanad-rafting", "name": "Bamboo rafting", "destinationId": "wayanad", "perHeadPrice": 850, "durationHours": 2, "verified": false, "fieldNote": "replace with partner rate" },
-  { "id": "act-bekal-cruise", "name": "Beach sunset cruise", "destinationId": "bekal", "perHeadPrice": 500, "durationHours": 1.5, "verified": false, "fieldNote": "replace with partner rate" }
+  {
+    "id": "act-alappuzha-houseboat",
+    "name": "Houseboat day cruise",
+    "destinationId": "alappuzha",
+    "perHeadPrice": 900,
+    "durationHours": 3,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-kottayam-canoe",
+    "name": "Kumarakom village & canoe tour",
+    "destinationId": "kottayam",
+    "perHeadPrice": 600,
+    "durationHours": 2,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-varkala-ayurveda",
+    "name": "Ayurveda wellness session",
+    "destinationId": "varkala",
+    "perHeadPrice": 1200,
+    "durationHours": 1.5,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-kochi-kathakali",
+    "name": "Kathakali cultural show",
+    "destinationId": "kochi",
+    "perHeadPrice": 400,
+    "durationHours": 1.5,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-kochi-heritage-walk",
+    "name": "Fort Kochi heritage walk",
+    "destinationId": "kochi",
+    "perHeadPrice": 350,
+    "durationHours": 2,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-munnar-tea-walk",
+    "name": "Tea plantation guided walk",
+    "destinationId": "munnar",
+    "perHeadPrice": 300,
+    "durationHours": 1.5,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-munnar-boating",
+    "name": "Mattupetty boating",
+    "destinationId": "munnar",
+    "perHeadPrice": 250,
+    "durationHours": 1,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-wayanad-trek",
+    "name": "Chembra Peak guided trek",
+    "destinationId": "wayanad",
+    "perHeadPrice": 750,
+    "durationHours": 4,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-wayanad-rafting",
+    "name": "Bamboo rafting",
+    "destinationId": "wayanad",
+    "perHeadPrice": 850,
+    "durationHours": 2,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  },
+  {
+    "id": "act-bekal-cruise",
+    "name": "Beach sunset cruise",
+    "destinationId": "bekal",
+    "perHeadPrice": 500,
+    "durationHours": 1.5,
+    "verified": false,
+    "fieldNote": "replace with partner rate",
+    "partnerId": "partner-activity-operators"
+  }
 ]
